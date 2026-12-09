@@ -1,0 +1,147 @@
+name: CI
+
+# 3겹 방어의 마지막 층. 로컬 훅(--no-verify)이나 에이전트 훅이 우회돼도 여기서 다시 막는다.
+# 서버 규칙(Ruleset 또는 Branch Protection)의 필수 상태 검사로 "CI 통과" 하나만 지정한다.
+#
+# harness:begin ~ harness:end 사이는 하네스가 관리한다 (upgrade.sh 가 이 구간만 바꾼다).
+# 프로젝트 전용 job 은 구간 밖에 두고, 맨 아래 ci-pass 의 needs 에 추가한다.
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # harness:begin
+  # ── 하네스 1. git flow / 커밋 규칙 (PR 에서만) ────────────
+  policy:
+    name: policy (git flow, 커밋, 시크릿 파일명)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 브랜치 이름과 PR 대상
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          . tools/git-policy.sh
+          check_branch_name "$HEAD_REF"
+          check_pr_base "$HEAD_REF" "$BASE_REF"
+          check_no_mvp_hook .claude/settings.json "$BASE_REF"
+
+      - name: 커밋 메시지 (Conventional Commits)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          . tools/git-policy.sh
+          rc=0
+          while IFS= read -r subject; do
+            check_commit_subject "$subject" || rc=1
+          done < <(git log --format=%s "$BASE_SHA..$HEAD_SHA")
+          exit "$rc"
+
+      - name: 시크릿 파일명
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          . tools/git-policy.sh
+          git diff --name-only --diff-filter=ACMR "$BASE_SHA" "$HEAD_SHA" | check_no_secret_files
+
+  # ── 하네스 2. 시크릿 내용 스캔 ────────────────────────────
+  secrets:
+    name: secrets (gitleaks)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read   # 액션이 PR 의 커밋 목록을 조회한다 (없으면 403)
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # 조직(Organization) 저장소로 옮기면 GITLEAKS_LICENSE 시크릿이 필요하다.
+
+  # ── 하네스 3. 문서 머리말·링크·covers ─────────────────────
+  docs:
+    name: docs (머리말, based_on 버전, 링크, covers)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # covers 검사가 대상 브랜치와 갈라진 지점을 찾는다
+
+      - name: 문서 검사 자체 테스트
+        run: bash tools/tests/docs-check.sh
+
+      # PR 에서는 covers 검사도 한다: 바뀐 코드를 설명하는 문서가 같은 PR 에서 바뀌었는지.
+      # 문서를 고칠 내용이 없는 PR 은 커밋 메시지의 "Docs-Unchanged: <사유>" 줄로 건너뛴다.
+      - name: 문서 머리말, 링크, covers 검사
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ -n "$BASE_REF" ]; then
+            bash tools/docs-check.sh --base "origin/$BASE_REF"
+          else
+            bash tools/docs-check.sh
+          fi
+
+  # ── 하네스 4. 보안 훅 / git 훅 자체 검증 ──────────────────
+  hooks:
+    name: hooks (자체 테스트, 원본·설치본 일치)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: git 훅 / 공용 규칙 테스트
+        run: bash tools/tests/git-policy.sh
+
+      - name: 에이전트 훅 원본 빌드와 자체 테스트
+        run: bash tools/hooks-ctl.sh verify
+
+      - name: 설치본(.claude/hooks)이 원본과 같은지
+        run: |
+          set -e
+          for f in _lib.sh guard-bash.sh guard-bash-mvp.sh guard-files.sh run-guard.sh; do
+            cmp "tools/hooks-src/$f" ".claude/hooks/$f" \
+              || { echo "::error::설치본이 원본과 다름: $f — 사람이 'bash tools/hooks-ctl.sh install' 후 함께 커밋하세요"; exit 1; }
+          done
+          (cd .claude/hooks && shasum -a 256 -c MANIFEST.sha256)
+          jq -e '[.hooks.PreToolUse[].hooks[] | select(.command | contains("run-guard.sh")) | .onFailure == "block"] | length == 2 and all' .claude/settings.json >/dev/null \
+            || { echo "::error::settings.json 의 가드 훅이 2개가 아니거나 onFailure=block 이 아님"; exit 1; }
+
+      - name: 설치본으로 같은 테스트 실행
+        run: bash tools/hooks-src/tests/run.sh
+  # harness:end
+
+  # ── 프로젝트 전용 job 은 여기에 둔다 ──────────────────────
+
+  # ── 필수 상태 검사용 집계 ─────────────────────────────────
+  # 서버 규칙에는 이 job("CI 통과") 하나만 필수로 지정하면 된다.
+  # 건너뛴 job(skipped)은 통과로, 실패·취소는 실패로 본다. 프로젝트 job 을 더하면 needs 에도 넣는다.
+  ci-pass:
+    name: CI 통과
+    if: always()
+    needs: [policy, secrets, docs, hooks]
+    runs-on: ubuntu-latest
+    steps:
+      - name: 결과 집계
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$NEEDS" | jq -e 'all(.[]; .result == "success" or .result == "skipped")' >/dev/null

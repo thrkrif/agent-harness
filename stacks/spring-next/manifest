@@ -1,0 +1,19 @@
+# spring-next 스택: Spring Boot(Gradle, Flyway) 백엔드 + Next.js(npm) 프론트엔드.
+# 경로는 stacks/spring-next/files/ 기준. 모드는 상위 manifest 설명과 같다.
+
+# ── 스택 검사 도구 ──
+managed tools/flyway-check.sh
+managed tools/tests/flyway-check.sh
+managed tools/ci-changes.sh
+managed tools/tests/ci-changes.sh
+
+# ── 샌드박스 허용(~/.gradle, npm 레지스트리)을 더한 설정 템플릿 ──
+managed tools/hooks-src/settings.template.json
+managed tools/hooks-src/settings.mvp.template.json
+
+# ── 구간 밖에 스택 job·무시 목록을 담은 템플릿 (구간 안은 공통 것으로 채운다) ──
+block   .github/workflows/ci.yml
+block   .gitignore
+
+# ── 스택 문서 ──
+managed docs/guides/stack-spring-next.md

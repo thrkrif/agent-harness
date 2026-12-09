@@ -1,0 +1,41 @@
+# harness:begin
+# 하네스가 관리하는 구간 (upgrade.sh 가 이 구간만 바꾼다). 프로젝트 항목은 아래 구간 밖에 둔다.
+
+# ── OS / 에디터 ─────────────────────────────
+.DS_Store
+.idea/
+.vscode/
+*.iml
+*.swp
+
+# ── 에이전트 도구 로컬 상태 ─────────────────
+.omc/
+.claude/settings.local.json
+.claude/hooks.log
+.claude/hooks.prev/
+.claude/hooks.bad/
+.claude/settings.json.prev
+.claude/.stage.*
+.claude/.settings.*
+
+# ── 시크릿 (절대 커밋 금지) ─────────────────
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+secrets/
+
+# ── 로컬 DB / 덤프 / 업로드 (실데이터 유출 방지) ─────
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+uploads/
+# harness:end
+
+# ── 프로젝트 전용 ───────────────────────────

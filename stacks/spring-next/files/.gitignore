@@ -1,0 +1,47 @@
+# harness:begin
+# (설치할 때 하네스 공통 구간으로 채워진다)
+# harness:end
+
+# ── 스택: Spring Boot 설정 시크릿 ───────────
+application-secret*.yml
+application-secret*.properties
+
+# ── Backend (Spring Boot / JVM) ─────────────
+backend/build/
+backend/out/
+backend/target/
+backend/.gradle/
+backend/bin/
+*.class
+*.log
+hs_err_pid*
+!backend/gradle/wrapper/gradle-wrapper.jar
+
+# ── Frontend (Next.js / Node) ───────────────
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/coverage/
+frontend/next-env.d.ts
+*.tsbuildinfo
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ── 위치와 무관하게 막는 빌드 산출물 (디렉터리 구조가 바뀌어도 안전망) ──
+node_modules/
+.next/
+.turbo/
+.vercel/
+.gradle/
+.kotlin/
+build/
+out/
+target/
+*.hprof
+*.pid
+
+# ── 기타 ────────────────────────────────────
+coverage/
+tmp/
+*.tmp

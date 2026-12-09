@@ -1,0 +1,24 @@
+name: test
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+jobs:
+  harness:
+    name: test   # Ruleset 의 필수 검사 이름. 바꾸면 Ruleset 도 함께 바꾼다
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 의존성 확인
+        run: |
+          command -v jq
+          command -v shasum || sudo apt-get install -y libdigest-sha-perl
+          python3 -c 'import yaml' || pip install pyyaml
+      - name: 테스트
+        run: bash tests/run.sh

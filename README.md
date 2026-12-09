@@ -1,0 +1,84 @@
+# agent-harness
+
+AI 에이전트(Claude Code, Codex 등)와 사람이 **같은 규칙으로** 일하도록 저장소에 까는 하네스다. 새 프로젝트에 설치하고, 하네스가 바뀌면 각 프로젝트를 갱신한다.
+
+## 들어 있는 것
+
+| 묶음 | 파일 | 하는 일 |
+|---|---|---|
+| 규칙 | `AGENTS.md` 1부, `CLAUDE.md` | git flow, MVP 연속 진행, 결정 게이트, 시크릿, 코드 작업 원칙. Codex 는 `AGENTS.md` 를, Claude Code 는 `CLAUDE.md` 의 `@AGENTS.md` 로 같은 파일을 읽는다 |
+| ① 에이전트 훅 | `tools/hooks-src/`, `tools/hooks-ctl.sh` | 위험한 명령·시크릿 접근·보안 파일 수정·서버 규칙 변경을 막는 PreToolUse 가드. 설치본(`.claude/`)은 사람이 `hooks-ctl.sh install` 로만 만든다 |
+| ② 로컬 git 훅 | `.githooks/`, `tools/git-policy.sh` | 커밋 메시지·브랜치 이름·main 직접 push·시크릿 파일명 |
+| ③ CI | `.github/workflows/ci.yml` 하네스 구간 | 위 규칙을 서버에서 다시 검사. 서버 규칙(Ruleset)의 필수 검사 `CI 통과` |
+| 문서 | `docs/README.md`·`docs/PLAN.md` 하네스 구간, `tools/docs-check.sh`, 문서 뼈대 | 문서 계층·머리말(`based_on`·`covers`)·FR 추적·PLAN 진행 규칙과 그 검사 |
+
+자세한 동작은 [`files/docs/guides/agent-hooks.md`](files/docs/guides/agent-hooks.md).
+
+## 새 프로젝트에 설치
+
+```bash
+git init -b develop my-project
+bash install.sh my-project --stack spring-next   # 스택이 없으면 --stack 생략(none)
+```
+
+설치가 끝나면 사람이 할 일(git 훅 연결, 에이전트 훅 설치, `AGENTS.md` 2부 채우기, GitHub Ruleset)이 출력된다. 설치는 겹치는 파일이 하나라도 있으면 아무것도 바꾸지 않고 멈춘다.
+
+## 하네스가 바뀌었을 때 갱신
+
+```bash
+cd my-project && git switch -c feature/harness-upgrade
+bash ../agent-harness/upgrade.sh .
+git diff        # 바뀐 내용 확인. 훅 원본이 바뀌었으면 안내대로 hooks-ctl.sh install
+```
+
+- 대상의 작업 트리가 깨끗해야 한다. 바뀐 내용을 `git diff` 로 확인하기 위해서다.
+- 모든 파일을 임시 폴더에서 만들고 검증한 뒤 반영한다. 하나라도 실패하면 아무것도 바꾸지 않는다.
+- **보안 파일**(가드 원본, `hooks-ctl.sh`, git 정책과 훅, CI 워크플로, `AGENTS.md`. 목록은 `lib/harness.sh` 의 `h_is_guarded`)이 바뀌면 diff 를 먼저 보여 주고, 터미널에서 `y` 를 입력해야 반영한다. 터미널이 없는 실행은 거부하고 건너뛰는 옵션은 없다. 이 저장소는 에이전트도 고칠 수 있으므로, 약해진 가드가 사람 확인 없이 프로젝트에 들어가지 않게 하는 장치다. 보이는 변경이 이 저장소의 PR 에서 검토한 것인지 확인한다.
+- 이미 규칙 파일이 있는 프로젝트를 처음 연결할 때: 공통 구간을 표시로 감싼 뒤 `bash upgrade.sh --adopt --stack <이름> <대상>`.
+
+**install·upgrade 는 사람이 실행한다.** 두 스크립트는 훅 원본과 `tools/hooks-ctl.sh` 를 쓴다. 에이전트가 실행하면 "보안 파일은 사람만 바꾼다"는 구조를 스크립트로 돌아가는 셈이 된다.
+
+## 파일 관리 방식 (`manifest`)
+
+| 모드 | install | upgrade | 예 |
+|---|---|---|---|
+| `managed` | 만든다 | 덮어쓴다 | 훅 원본, `docs-check.sh`, `agent-hooks.md` |
+| `block` | 만든다 | `harness:begin`~`harness:end` 구간만 바꾼다 | `AGENTS.md`, `ci.yml`, `.gitignore`, `docs/README.md`, `docs/PLAN.md` |
+| `seed` | 만든다 | 없을 때만 만든다 | `CLAUDE.md`, `docs/PRD.md` 등 뼈대, `.editorconfig` |
+| `removed` | — | 지우지 않고 알린다 | (예전 버전에서 빠진 파일) |
+
+- 표시는 줄 전체가 `<!-- harness:begin -->`(마크다운) 또는 `# harness:begin`(YAML·gitignore)인 줄만 인정한다. 설명 문장 안에 들어간 표시 문자열은 표시가 아니다.
+- `managed` 파일을 프로젝트에서 고치면 다음 갱신 때 덮어써진다. 공통으로 필요한 변경이면 이 저장소에서 고친다.
+- 프로젝트 전용 내용은 `block` 파일의 구간 밖(예: `AGENTS.md` 2부, `ci.yml` 의 프로젝트 job, `PLAN.md` 2.1절)에 둔다.
+
+## 스택
+
+스택은 공통 파일 위에 CI job·검사 도구·설정 템플릿을 더한다(`stacks/<이름>/`). 같은 경로는 스택 것이 이기고, `block` 파일은 구간 밖만 스택 것을 쓴다.
+
+| 스택 | 내용 |
+|---|---|
+| `none` | 공통만. CI 는 하네스 job 4개 |
+| `spring-next` | Spring Boot(Gradle, Flyway) `backend/` + Next.js(npm) `frontend/`. Flyway 파일명 검사, 바뀐 경로별 job, 샌드박스 허용(`~/.gradle`, npm) |
+
+## 버전
+
+`VERSION` 이 원본이고, 프로젝트에는 `.harness-version` 으로 적용된 버전과 스택이 남는다. 버전은 semver 를 따른다.
+
+- patch: 오탈자, 설명 보강, 규칙 의미가 같은 수정
+- minor: 규칙·검사 추가나 변경 (프로젝트가 갱신 후 확인할 것이 생김)
+- major: manifest·표시 형식처럼 갱신 방법 자체가 바뀌는 변경
+
+바뀐 내용은 [CHANGELOG.md](CHANGELOG.md).
+
+## 이 저장소에서 작업하기
+
+- `develop` 에서 작업하고 PR 로 합친다. 릴리스는 `main` 에 병합하고 `vX.Y.Z` 태그를 단다(사람).
+- 이 저장소에도 프로젝트와 같은 서버 규칙(Ruleset)을 건다: `main`·`develop` 에 PR 필수, 필수 검사 `test`, force push·삭제 금지, 건너뛸 수 있는 계정 없음. 가드 원본이 여기서 프로젝트로 퍼지므로, 여기의 변경도 PR 과 CI 를 거쳐야 한다.
+- 변경마다 `bash tests/run.sh` 를 통과시킨다. 임시 저장소에 실제로 install·upgrade 를 해서 결과를 확인한다.
+- 훅 로직을 바꾸면 `files/tools/hooks-src/tests/run.sh` 에도 사례를 더한다.
+
+## 한계
+
+- 가드는 셸 문자열 검사라 오탐과 놓침이 모두 있다. 최종 방어선은 서버 규칙(Ruleset)이다.
+- 에이전트의 `gh` 가 사람(관리자) 계정이면 서버도 사람과 에이전트를 구분하지 못한다. 운영 단계에서는 관리자 권한 없는 에이전트용 계정을 검토한다(템플릿 PLAN 5장 H-2).
+- 스택을 바꾸는 갱신은 지원하지 않는다.

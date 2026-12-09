@@ -1,0 +1,56 @@
+# 하네스 공통 파일 목록. 경로는 files/ 기준이고, 대상 프로젝트에도 같은 경로로 들어간다.
+#
+# 모드
+#   managed  하네스가 통째로 관리한다. install 이 만들고 upgrade 가 덮어쓴다. 프로젝트에서 고치지 않는다.
+#   block    harness:begin ~ harness:end 구간만 관리한다. install 이 만들고 upgrade 는 구간만 바꾼다.
+#            표시는 줄 전체가 "<!-- harness:begin -->" 또는 "# harness:begin" 인 줄만 인정한다(앞뒤 공백 허용).
+#   seed     install 때 한 번만 만든다. upgrade 는 없을 때만 만들고, 있으면 건드리지 않는다.
+#   removed  예전 버전에 있다가 빠진 파일. upgrade 가 지우지 않고 사람에게 알린다.
+#
+# 스택(stacks/<이름>/manifest)이 같은 경로를 적으면 스택의 줄이 이긴다.
+# 스택이 block 파일을 제공하면 구간 밖은 스택 것을, 구간 안은 항상 이 목록의 files/ 것을 쓴다.
+
+# ── 에이전트 훅 (원본. 설치본 .claude/ 는 사람이 hooks-ctl.sh install 로 만든다) ──
+managed tools/hooks-src/_lib.sh
+managed tools/hooks-src/guard-bash.sh
+managed tools/hooks-src/guard-bash-mvp.sh
+managed tools/hooks-src/guard-files.sh
+managed tools/hooks-src/run-guard.sh
+managed tools/hooks-src/settings.template.json
+managed tools/hooks-src/settings.mvp.template.json
+managed tools/hooks-src/tests/run.sh
+managed tools/hooks-ctl.sh
+
+# ── git 규칙·로컬 훅 ──
+managed tools/git-policy.sh
+managed tools/setup-git-hooks.sh
+managed tools/tests/git-policy.sh
+managed .githooks/commit-msg
+managed .githooks/pre-commit
+managed .githooks/pre-push
+
+# ── 문서 검사 ──
+managed tools/docs-check.sh
+managed tools/tests/docs-check.sh
+
+# ── GitHub ──
+managed .github/pull_request_template.md
+block   .github/workflows/ci.yml
+
+# ── 규칙 문서 ──
+block   AGENTS.md
+seed    CLAUDE.md
+managed docs/guides/agent-hooks.md
+block   docs/README.md
+block   docs/PLAN.md
+
+# ── 프로젝트가 채우는 뼈대 ──
+seed    docs/PRD.md
+seed    docs/ARCHITECTURE.md
+seed    docs/API.md
+seed    docs/DATA-MODEL.md
+seed    docs/adr/0001-tech-stack.md
+seed    docs/plan-archive/decisions.md
+seed    .env.example
+seed    .editorconfig
+block   .gitignore
