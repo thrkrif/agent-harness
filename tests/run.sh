@@ -38,6 +38,24 @@ yaml_ok() { python3 -c 'import sys,yaml; yaml.safe_load(open(sys.argv[1]))' "$1"
 HAVE_YAML=0; python3 -c 'import yaml' 2>/dev/null && HAVE_YAML=1
 
 echo "== 0. 하네스 자체 구조"
+ruleset_check() { # <ruleset 파일> <워크플로 파일>: 필수 검사 이름이 워크플로의 job 이름과 같고, 건너뛸 계정이 없는가
+  python3 - "$1" "$2" <<'PYEOF'
+import json, re, sys
+r = json.load(open(sys.argv[1], encoding="utf-8"))
+names = set(re.findall(r"^    name: *([^#\n]+?) *(?:#.*)?$", open(sys.argv[2], encoding="utf-8").read(), re.M))
+checks = [c["context"] for rule in r["rules"] if rule["type"] == "required_status_checks" for c in rule["parameters"]["required_status_checks"]]
+types = {rule["type"] for rule in r["rules"]}
+assert r["bypass_actors"] == [], "bypass_actors 가 비어 있지 않음"
+assert r["conditions"]["ref_name"]["include"] == ["refs/heads/main", "refs/heads/develop"], "대상 브랜치"
+assert {"deletion", "non_fast_forward", "pull_request", "required_status_checks"} <= types, "규칙 누락"
+assert checks and all(c in names for c in checks), f"필수 검사 {checks} 가 job 이름 {sorted(names)} 에 없음"
+PYEOF
+}
+check "rulesets/project.json: 필수 검사 = 공통 ci.yml 의 job 이름" ruleset_check "$H/rulesets/project.json" "$H/files/.github/workflows/ci.yml"
+for s in "$H"/stacks/*/files/.github/workflows/ci.yml; do
+  [ -f "$s" ] && check "rulesets/project.json: 필수 검사 = 스택 ci.yml 의 job 이름 (${s#"$H"/stacks/})" ruleset_check "$H/rulesets/project.json" "$s"
+done
+check "rulesets/harness.json: 필수 검사 = test.yml 의 job 이름" ruleset_check "$H/rulesets/harness.json" "$H/.github/workflows/test.yml"
 check "manifest 의 모든 파일이 있음 (공통)" bash -c '. "$1/lib/harness.sh"; h_entries none | while IFS=$'"'"'\t'"'"' read -r m p; do [ "$m" = removed ] || [ -f "$1/files/$p" ] || { echo "없음: $p"; exit 1; }; done' _ "$H"
 for s in "$H"/stacks/*/; do
   s="$(basename "$s")"

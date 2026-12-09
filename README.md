@@ -21,7 +21,32 @@ git init -b develop my-project
 bash install.sh my-project --stack spring-next   # 스택이 없으면 --stack 생략(none)
 ```
 
-설치가 끝나면 사람이 할 일(git 훅 연결, 에이전트 훅 설치, `AGENTS.md` 2부 채우기, GitHub Ruleset)이 출력된다. 설치는 겹치는 파일이 하나라도 있으면 아무것도 바꾸지 않고 멈춘다.
+설치가 끝나면 사람이 할 일(git 훅 연결, 에이전트 훅 설치, `AGENTS.md` 2부 채우기, GitHub Ruleset — 아래 "서버 규칙 적용")이 출력된다. 설치는 겹치는 파일이 하나라도 있으면 아무것도 바꾸지 않고 멈춘다.
+
+## 서버 규칙(Ruleset) 적용
+
+가드와 git 훅은 명령 문자열을 읽는 검사라 놓치는 것이 있다. **최종 방어선은 GitHub 서버 규칙**이라 설치마다 함께 건다. 설정은 `rulesets/` 에 있다.
+
+| 파일 | 쓰는 곳 | 필수 검사 |
+|---|---|---|
+| `rulesets/project.json` | 하네스를 설치한 프로젝트 | `CI 통과` (프로젝트 `ci.yml` 의 마지막 job) |
+| `rulesets/harness.json` | 이 저장소 | `test` (`.github/workflows/test.yml`) |
+
+내용: 대상 `main`·`develop`, PR 필수(승인 수 0), 필수 검사 통과, force push·삭제 금지, **건너뛸 수 있는 계정 없음**(`bypass_actors: []`, 관리자도 못 건너뜀). 필수 검사는 GitHub Actions(`integration_id: 15368`)가 보낸 결과만 인정한다. 다른 앱이나 토큰이 같은 이름의 성공 상태를 올려 검사를 통과시키지 못하게 하기 위해서다.
+
+**적용 순서** (사람이 한다. 에이전트의 가드는 서버 규칙을 바꾸는 요청을 막는다)
+
+1. `develop` 을 push 하고 PR 하나로 CI 를 한 번 돌린다. 필수 검사 이름이 GitHub 에 한 번 보고돼야 고르기 쉽고, 이름이 틀렸을 때 바로 드러난다.
+2. `main` 을 `develop` 과 같은 커밋으로 만든다: `git push origin develop:main`
+3. 규칙을 건다:
+   ```bash
+   gh api -X POST repos/<소유자>/<저장소>/rulesets --input ../agent-harness/rulesets/project.json
+   ```
+4. 확인: `gh api repos/<소유자>/<저장소>/rulesets` 에 규칙이 보이고, `git push origin HEAD:develop` 이 거부되면 된다.
+
+- 무료 개인 계정은 **공개 저장소에서만** Ruleset 을 쓸 수 있다(비공개는 Pro 이상).
+- 승인 수 0 은 혼자 쓰는 MVP 단계용이다. 에이전트용 계정을 따로 두면(템플릿 PLAN 5장 H-2) 승인 수를 1 로 올려, 에이전트가 만든 PR 을 사람이 승인해야 병합되게 한다.
+- `ci.yml` 의 마지막 job 이름(`CI 통과`)을 바꾸면 `project.json` 도 함께 바꾼다. 테스트(`tests/run.sh` 0번)가 둘이 같은지 검사한다.
 
 ## 프로젝트에서 고쳐 쓰기와 갱신
 
