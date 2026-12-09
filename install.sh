@@ -65,7 +65,9 @@ rm -f "$STAGE/.block"
 (cd "$STAGE" && find . -type f) | while IFS= read -r f; do
   f="${f#./}"; mkdir -p "$T/$(dirname "$f")"; cp -p "$STAGE/$f" "$T/$f"
 done
-h_write_version "$T" "$STACK"
+h_records_fresh "$STACK" > "$STAGE.rec"
+h_write_version "$T" "$STACK" "$STAGE.rec"
+rm -f "$STAGE.rec"
 
 n="$(printf '%s\n' "$ENTRIES" | grep -vc '^removed' || true)"
 echo "== 하네스 $H_VERSION 설치 완료 (스택: $STACK, 파일 ${n}개) → $T"
@@ -77,6 +79,7 @@ cat <<EOF
   3. 에이전트 훅: HOOKS_MODE=mvp bash tools/hooks-ctl.sh install   (MVP 동안. 운영용은 HOOKS_MODE 없이)
                   → 만들어진 .claude/ 를 함께 커밋한다 (CI 가 원본·설치본 일치를 검사)
   4. 채우기:      AGENTS.md 2부(8~11장), docs/PRD.md 등의 <프로젝트 이름> 과 빈 칸
-  5. GitHub:      main·develop 에 Ruleset (PR 필수, 필수 검사 "CI 통과", force push·삭제 금지, 우회 계정 없음)
-                  → docs/PLAN.md 5장 H-1
+  5. GitHub:      CI 를 한 번 돌린 뒤 main 생성(git push origin develop:main)과 Ruleset 적용
+                  gh api -X POST repos/<소유자>/<저장소>/rulesets --input $H_ROOT/rulesets/project.json
+                  → 하네스 README "서버 규칙 적용", docs/PLAN.md 5장 H-1
 EOF

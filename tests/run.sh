@@ -38,6 +38,24 @@ yaml_ok() { python3 -c 'import sys,yaml; yaml.safe_load(open(sys.argv[1]))' "$1"
 HAVE_YAML=0; python3 -c 'import yaml' 2>/dev/null && HAVE_YAML=1
 
 echo "== 0. 하네스 자체 구조"
+ruleset_check() { # <ruleset 파일> <워크플로 파일>: 필수 검사 이름이 워크플로의 job 이름과 같고, 건너뛸 계정이 없는가
+  python3 - "$1" "$2" <<'PYEOF'
+import json, re, sys
+r = json.load(open(sys.argv[1], encoding="utf-8"))
+names = set(re.findall(r"^    name: *([^#\n]+?) *(?:#.*)?$", open(sys.argv[2], encoding="utf-8").read(), re.M))
+checks = [c["context"] for rule in r["rules"] if rule["type"] == "required_status_checks" for c in rule["parameters"]["required_status_checks"]]
+types = {rule["type"] for rule in r["rules"]}
+assert r["bypass_actors"] == [], "bypass_actors 가 비어 있지 않음"
+assert r["conditions"]["ref_name"]["include"] == ["refs/heads/main", "refs/heads/develop"], "대상 브랜치"
+assert {"deletion", "non_fast_forward", "pull_request", "required_status_checks"} <= types, "규칙 누락"
+assert checks and all(c in names for c in checks), f"필수 검사 {checks} 가 job 이름 {sorted(names)} 에 없음"
+PYEOF
+}
+check "rulesets/project.json: 필수 검사 = 공통 ci.yml 의 job 이름" ruleset_check "$H/rulesets/project.json" "$H/files/.github/workflows/ci.yml"
+for s in "$H"/stacks/*/files/.github/workflows/ci.yml; do
+  [ -f "$s" ] && check "rulesets/project.json: 필수 검사 = 스택 ci.yml 의 job 이름 (${s#"$H"/stacks/})" ruleset_check "$H/rulesets/project.json" "$s"
+done
+check "rulesets/harness.json: 필수 검사 = test.yml 의 job 이름" ruleset_check "$H/rulesets/harness.json" "$H/.github/workflows/test.yml"
 check "manifest 의 모든 파일이 있음 (공통)" bash -c '. "$1/lib/harness.sh"; h_entries none | while IFS=$'"'"'\t'"'"' read -r m p; do [ "$m" = removed ] || [ -f "$1/files/$p" ] || { echo "없음: $p"; exit 1; }; done' _ "$H"
 for s in "$H"/stacks/*/; do
   s="$(basename "$s")"
@@ -89,61 +107,135 @@ check_not "install 거부" inst "$C"
 check "아무것도 만들지 않음" bash -c '[ ! -e "$1/.harness-version" ] && [ ! -e "$1/tools" ] && [ "$(cat "$1/AGENTS.md")" = x ]' _ "$C"
 check_not "하위 디렉터리를 대상으로 주면 거부" inst "$A/docs"
 
-echo "== 4. 갱신"
+# 하네스 변경을 흉내 내려고 하네스 사본(HX)을 만들어 고친다
+HX="$T0/hx"; mkdir -p "$HX"; (cd "$H" && tar --exclude=.git -cf - .) | (cd "$HX" && tar -xf -)
+hx_bump() { perl -pi -e 's/^(\d+)\.(\d+)\.(\d+)$/"$1.$2.".($3+1)/e' "$HX/VERSION"; }
+upx()     { "$BASH_BIN" "$HX/upgrade.sh" "$@" < /dev/null; }
+upx_tty() { local a="$1"; shift; python3 -I "$H/tests/fake_tty.py" "$a" "$BASH_BIN" "$HX/upgrade.sh" "$@"; }
+stx()     { "$BASH_BIN" "$HX/status.sh" "$@"; }
+out_has() { local pat="$1"; shift; "$@" > "$T0/o2" 2>&1 || true; grep -qF -- "$pat" "$T0/o2"; }
+rc_is()   { local want="$1"; shift; "$@" >/dev/null 2>&1; [ $? -eq "$want" ]; }
+not_has() { ! grep -qE -- "$2" "$1"; }
+in_section() { # <제목 일부> <경로> <status 인자...>: status 출력의 그 절에 경로가 있는가
+  local title="$1" p="$2"; shift 2
+  "$BASH_BIN" "$HX/status.sh" "$@" 2>&1 | awk -v t="$title" -v p="$p" 'index($0, t) { on = 1; next } /^  [^ ]/ { on = 0 } on && index($0, p) { f = 1 } END { exit !f }'
+}
+
+echo "== 4. 갱신: 하네스만 바뀐 파일은 받고, 프로젝트가 고친 파일은 둔다"
 commit_all "$A"
+check "설치 때 파일 기록을 남김" grep -qE '^file [0-9a-f]{64} tools/docs-check.sh$' "$A/.harness-version"
+check "status: 처음에는 모두 같음" out_has "모든 파일이 하네스와 같음" stx "$A"
 printf '\nPROJECT-ONLY-LINE\n' >> "$A/AGENTS.md"
-perl -pi -e 's/^## 1\. 기본 원칙$/## 1. 옛 원칙/' "$A/AGENTS.md"
-echo "# local edit" >> "$A/tools/docs-check.sh"
+echo "# project edit" >> "$A/.github/pull_request_template.md"
 echo "PRD-EDIT" >> "$A/docs/PRD.md"
 git -C "$A" rm -q docs/API.md
-perl -pi -e "s/^version=.*/version=0.0.1/" "$A/.harness-version"
 commit_all "$A"
-check_not "보안 파일(AGENTS.md)이 바뀌는데 터미널이 없으면 거부" upg "$A"
+echo "# harness edit" >> "$HX/files/tools/docs-check.sh"
+perl -pi -e 's/^## 1\. 기본 원칙$/## 1. 기본 원칙 (개정)/' "$HX/files/AGENTS.md"
+hx_bump
+check "status: 새 버전 있음" out_has "새 버전 있음" stx "$A"
+check "status: 하네스가 바뀐 파일" in_section "하네스가 바뀜" "tools/docs-check.sh" "$A"
+check "status: 프로젝트가 고친 파일(올릴 후보)" in_section "프로젝트가 고침" "pull_request_template.md" "$A"
+check "status --diff 는 차이를 보여 줌" out_has "+# harness edit" stx "$A" --diff
+check "status 는 아무것도 바꾸지 않음" clean_tree "$A"
+check_not "보안 파일(AGENTS.md)이 바뀌는데 터미널이 없으면 거부" upx "$A"
 check "터미널 없이 거부하면 아무것도 바꾸지 않음" clean_tree "$A"
-check_not "확인에 N 이면 거부" upg_tty n "$A"
+check_not "확인에 N 이면 거부" upx_tty n "$A"
 check "N 이면 아무것도 바꾸지 않음" clean_tree "$A"
-check "확인 전에 diff 를 보여 줌" bash -c 'upg_out="$(python3 -I "$1/tests/fake_tty.py" n "$2" "$1/upgrade.sh" "$3" 2>&1)"; printf "%s" "$upg_out" | grep -q "^+## 1. 기본 원칙"' _ "$H" "$BASH_BIN" "$A"
-check "upgrade 성공 (확인에 y)" upg_tty y "$A"
-check "구간이 공통 것으로 돌아옴" same_block "$H/files/AGENTS.md" "$A/AGENTS.md"
+check "확인 전에 diff 를 보여 줌" out_has "+## 1. 기본 원칙 (개정)" upx_tty n "$A"
+check "upgrade 성공 (확인에 y)" upx_tty y "$A"
+check "구간은 하네스 새 것" same_block "$HX/files/AGENTS.md" "$A/AGENTS.md"
 check "구간 밖 프로젝트 내용 보존" has_line "$A/AGENTS.md" "PROJECT-ONLY-LINE"
-check "managed 파일은 덮어씀" cmp "$H/files/tools/docs-check.sh" "$A/tools/docs-check.sh"
+check "하네스만 바뀐 managed 파일은 받음" cmp "$HX/files/tools/docs-check.sh" "$A/tools/docs-check.sh"
+check "프로젝트가 고친 파일은 그대로 둠" has_line "$A/.github/pull_request_template.md" "# project edit"
 check "seed 파일은 보존" has_line "$A/docs/PRD.md" "PRD-EDIT"
 check "없어진 seed 파일은 다시 만듦" test -f "$A/docs/API.md"
-check "버전 갱신" has_line "$A/.harness-version" "version=$H_VERSION"
+check "버전 갱신" has_line "$A/.harness-version" "version=$(cat "$HX/VERSION")"
 commit_all "$A"
-check "두 번째 upgrade 성공" upg "$A"
+check "두 번째 upgrade 성공" upx "$A"
 check "두 번째 upgrade 는 바꾸는 것이 없음" clean_tree "$A"
+check "고친 파일은 계속 '프로젝트가 고침'으로 보임" in_section "프로젝트가 고침" "pull_request_template.md" "$A"
 
-echo "# local edit" >> "$A/tools/docs-check.sh"; commit_all "$A"
-check "보안 파일이 아닌 변경만 있으면 확인 없이 갱신" upg "$A"
+echo "== 5. 둘 다 바뀐 파일: 멈추고 --keep / --take 로 정한다"
+echo "# project edit" >> "$A/tools/docs-check.sh"; commit_all "$A"
+echo "# harness edit 2" >> "$HX/files/tools/docs-check.sh"; hx_bump
+check_not "둘 다 바뀌면 멈춤" upx "$A"
+check "멈추면 아무것도 바꾸지 않음" clean_tree "$A"
+check "멈출 때 --keep/--take 를 안내" out_has "--keep <경로>" upx "$A"
+check "status: 둘 다 바뀜" in_section "둘 다 바뀜" "tools/docs-check.sh" "$A"
+check_not "관리하지 않는 경로는 거부" upx "$A" --keep README.md
+check_not "--keep 과 --take 를 함께 주면 거부" upx "$A" --keep tools/docs-check.sh --take tools/docs-check.sh
+check "--keep 하면 갱신" upx "$A" --keep tools/docs-check.sh
+check "--keep 한 파일은 프로젝트 것" bash -c '[ "$(tail -n1 "$1/tools/docs-check.sh")" = "# project edit" ]' _ "$A"
+check "keep 기록" grep -qE '^keep [0-9a-f]{64} tools/docs-check.sh$' "$A/.harness-version"
+commit_all "$A"
+echo "# harness edit 3" >> "$HX/files/tools/docs-check.sh"; hx_bump
+check "유지 중인 파일은 묻지 않고 건너뜀" upx "$A"
+check "건너뛴 파일은 프로젝트 것 그대로" bash -c '[ "$(tail -n1 "$1/tools/docs-check.sh")" = "# project edit" ]' _ "$A"
+commit_all "$A"
+check "status: 유지 중인데 하네스가 바뀜" in_section "유지 중인데 하네스가 바뀜" "tools/docs-check.sh" "$A"
+check "보안 파일이 아니면 status 종료 코드 0" rc_is 0 stx "$A"
+check "다시 --keep 하면 경고가 사라짐" upx "$A" --keep tools/docs-check.sh
+check_not "경고 사라짐" in_section "유지 중인데 하네스가 바뀜" "tools/docs-check.sh" "$A"
+commit_all "$A"
+echo "# harness edit 4" >> "$HX/files/tools/docs-check.sh"; hx_bump
+check "--take 하면 하네스 것을 받음" upx "$A" --take tools/docs-check.sh
+check "받은 파일은 하네스 것" cmp "$HX/files/tools/docs-check.sh" "$A/tools/docs-check.sh"
+check "--take 하면 keep 기록이 사라짐" not_has "$A/.harness-version" '^keep .* tools/docs-check.sh$'
 commit_all "$A"
 
-echo "== 5. 갱신을 거부해야 하는 경우"
+echo "== 5-1. 보안 파일을 유지 중인데 하네스가 바뀌면 눈에 띄게 경고"
+echo "# project guard edit" >> "$A/tools/git-policy.sh"; commit_all "$A"
+echo "# harness guard edit" >> "$HX/files/tools/git-policy.sh"; hx_bump
+check "보안 파일 --keep" upx "$A" --keep tools/git-policy.sh
+commit_all "$A"
+echo "# harness guard edit 2" >> "$HX/files/tools/git-policy.sh"; hx_bump
+check "status: 보안 파일 경고 표시" out_has "[보안 파일] ← 보안 수정일 수 있다" stx "$A"
+check "status: 종료 코드 3" rc_is 3 stx "$A"
+check "upgrade 도 경고" out_has "[보안 파일] 유지 중인데 하네스가 바뀜: tools/git-policy.sh" upx "$A"
+commit_all "$A" >/dev/null 2>&1 || true
+
+echo "== 5-2. 갱신 결과로 훅 테스트가 실패하면 아무것도 바꾸지 않음"
+cp "$HX/files/tools/hooks-src/_lib.sh" "$T0/lib.bak"
+echo 'deny() { exit 0; }   # 약해진 가드 흉내' >> "$HX/files/tools/hooks-src/_lib.sh"; hx_bump
+check "약해진 가드는 반영 전 훅 테스트에서 막힘" out_has "훅 테스트가 실패함" upx_tty y "$A"
+check "막히면 아무것도 바꾸지 않음" clean_tree "$A"
+cp "$T0/lib.bak" "$HX/files/tools/hooks-src/_lib.sh"; hx_bump
+
+echo "== 6. 갱신을 거부해야 하는 경우"
 echo "tmp" > "$A/untracked.txt"
-check_not "작업 트리가 깨끗하지 않으면 거부" upg "$A"
+check_not "작업 트리가 깨끗하지 않으면 거부" upx "$A"
 rm -f "$A/untracked.txt"
-echo "# keep" >> "$A/tools/docs-check.sh"
+cp "$A/docs/PLAN.md" "$T0/plan.bak"
 perl -ni -e 'print unless /^<!-- harness:end -->$/' "$A/docs/PLAN.md"
 commit_all "$A"
-check_not "표시가 깨지면 거부" upg "$A"
-check "거부했을 때 아무것도 바꾸지 않음" bash -c 'tail -n1 "$1/tools/docs-check.sh" | grep -q "# keep" && [ -z "$(git -C "$1" status --porcelain)" ]' _ "$A"
-git -C "$A" checkout -q HEAD~1 -- docs/PLAN.md tools/docs-check.sh && commit_all "$A"
-check_not "스택 변경은 거부" upg --stack spring-next "$A"
-check_not "이미 연결된 프로젝트에 --adopt 는 거부" upg --adopt --stack none "$A"
+check_not "표시가 깨지면 거부" upx "$A"
+check "거부했을 때 아무것도 바꾸지 않음" clean_tree "$A"
+cp "$T0/plan.bak" "$A/docs/PLAN.md"; commit_all "$A"
+check_not "스택 변경은 거부" upx --stack spring-next "$A"
+check_not "이미 연결된 프로젝트에 --adopt 는 거부" upx --adopt --stack none "$A"
+echo "upgrade=off" >> "$A/.harness-version"; commit_all "$A"
+check_not "upgrade=off 면 거부" upx "$A"
+check "status 는 잠금을 보여 줌" out_has "갱신 잠금" stx "$A"
+perl -ni -e 'print unless /^upgrade=off$/' "$A/.harness-version"; commit_all "$A"
 perl -pi -e "s/^version=.*/version=9.9.9/" "$A/.harness-version"; commit_all "$A"
-check_not "하네스가 더 오래되면 거부" upg "$A"
+check_not "하네스가 더 오래되면 거부" upx "$A"
 
-echo "== 6. 기존 프로젝트 연결 (--adopt)"
+echo "== 7. 기존 프로젝트 연결 (--adopt)"
 D="$(newrepo adopt)"
 inst "$D" --stack spring-next >/dev/null 2>&1; rm -f "$D/.harness-version"
 perl -pi -e 's/^## 1\. 기본 원칙$/## 1. 옛 원칙/' "$D/AGENTS.md"
 commit_all "$D"
 check_not ".harness-version 없이 그냥 upgrade 는 거부" upg "$D"
 check_not "--adopt 에 --stack 이 없으면 거부" upg --adopt "$D"
-check_not "--adopt 도 보안 파일이 바뀌면 터미널 확인 필요" upg --adopt --stack spring-next "$D"
-check "--adopt 성공 (확인에 y)" upg_tty y --adopt --stack spring-next "$D"
+check_not "--adopt: 하네스와 다른 파일은 기록이 없어 둘 다 바뀜으로 멈춤" upg --adopt --stack spring-next "$D"
+check "멈추면 아무것도 바꾸지 않음" clean_tree "$D"
+check "--adopt --take 성공 (확인에 y)" upg_tty y --adopt --stack spring-next --take AGENTS.md "$D"
 check "연결 후 .harness-version" has_line "$D/.harness-version" "stack=spring-next"
 check "연결 후 구간 갱신" same_block "$H/files/AGENTS.md" "$D/AGENTS.md"
+check "연결 후 파일 기록" grep -qE '^file [0-9a-f]{64} AGENTS.md$' "$D/.harness-version"
+commit_all "$D"
+check "연결 직후 status 는 모두 같음" out_has "모든 파일이 하네스와 같음" "$BASH_BIN" "$H/status.sh" "$D"
 
 echo "== 결과: pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]
