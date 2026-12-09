@@ -23,13 +23,29 @@ bash install.sh my-project --stack spring-next   # 스택이 없으면 --stack �
 
 설치가 끝나면 사람이 할 일(git 훅 연결, 에이전트 훅 설치, `AGENTS.md` 2부 채우기, GitHub Ruleset)이 출력된다. 설치는 겹치는 파일이 하나라도 있으면 아무것도 바꾸지 않고 멈춘다.
 
-## 하네스가 바뀌었을 때 갱신
+## 프로젝트에서 고쳐 쓰기와 갱신
+
+하네스는 **프로젝트가 고쳐 써도 되는 템플릿**이다. 프로젝트에서 고친 것이 다른 프로젝트에도 좋으면 이 저장소에 올리고, 아니면 그 프로젝트에만 둔다. 갱신(upgrade)은 하고 싶을 때만 하며, 해도 프로젝트가 고친 내용을 지우지 않는다.
 
 ```bash
+bash ../agent-harness/status.sh my-project          # 버전 차이와 파일별 상태 (아무것도 바꾸지 않음). --diff 로 차이까지
 cd my-project && git switch -c feature/harness-upgrade
 bash ../agent-harness/upgrade.sh .
 git diff        # 바뀐 내용 확인. 훅 원본이 바뀌었으면 안내대로 hooks-ctl.sh install
 ```
+
+upgrade 는 설치·갱신 때 남긴 파일별 해시(`.harness-version` 의 `file` 줄)와 비교해 파일마다 정한다.
+
+| 프로젝트가 고쳤나 | 하네스가 바뀌었나 | upgrade |
+|---|---|---|
+| 아니오 | 예 | 받는다 (보안 파일이면 diff 확인) |
+| 예 | 아니오 | 그대로 둔다. `status.sh` 가 "하네스에 올릴 후보"로 보여 준다 |
+| 예 | 예 | **아무것도 바꾸지 않고 멈춘다.** 파일마다 `--keep <경로>`(프로젝트 것 유지) 또는 `--take <경로>`(하네스 것 받기) |
+
+- `--keep` 은 `.harness-version` 에 `keep` 줄로 남아 다음 upgrade 부터 묻지 않고 건너뛴다. 그 뒤 하네스가 그 파일을 다시 바꾸면 `status.sh`·`upgrade.sh` 가 "유지 중인데 하네스가 바뀜"으로 경고한다. 보안 파일이면 `⚠️` 로 표시하고 `status.sh` 가 종료 코드 3 을 돌려준다(보안 수정을 놓치지 않게). 확인하고도 계속 유지하려면 `--keep` 을 다시 준다.
+- 일부만 받지 않고 전체를 멈추는 이유: 가드 파일은 서로 맞물려 있어 일부만 바뀌면 가드가 망가질 수 있다. 같은 이유로 upgrade 는 반영하기 전에 **갱신 결과로 훅·git 정책 테스트를 임시 폴더에서 돌리고**, 실패하면 아무것도 바꾸지 않는다(`--keep`·`--take` 를 섞어 안 맞게 된 경우도 여기서 걸린다).
+- 하네스에서 갈라져 나와 더는 받지 않을 프로젝트는 `.harness-version` 에 `upgrade=off` 줄을 넣는다. upgrade 가 거부하고 `status.sh` 는 차이만 보여 준다.
+- 기록이 없는 파일(`--adopt` 로 처음 연결, 0.1.0 설치본)은 하네스 새 내용과 같을 때만 고치지 않은 것으로 본다. 다르면 "둘 다 바뀜"으로 멈추므로 파일마다 `--keep`·`--take` 로 정한다.
 
 - 대상의 작업 트리가 깨끗해야 한다. 바뀐 내용을 `git diff` 로 확인하기 위해서다.
 - 모든 파일을 임시 폴더에서 만들고 검증한 뒤 반영한다. 하나라도 실패하면 아무것도 바꾸지 않는다.
@@ -42,13 +58,13 @@ git diff        # 바뀐 내용 확인. 훅 원본이 바뀌었으면 안내대�
 
 | 모드 | install | upgrade | 예 |
 |---|---|---|---|
-| `managed` | 만든다 | 덮어쓴다 | 훅 원본, `docs-check.sh`, `agent-hooks.md` |
-| `block` | 만든다 | `harness:begin`~`harness:end` 구간만 바꾼다 | `AGENTS.md`, `ci.yml`, `.gitignore`, `docs/README.md`, `docs/PLAN.md` |
+| `managed` | 만든다 | 파일 전체를 받는다 (위 표의 규칙대로) | 훅 원본, `docs-check.sh`, `agent-hooks.md` |
+| `block` | 만든다 | `harness:begin`~`harness:end` 구간만 받는다 (위 표의 규칙대로, 구간 밖은 항상 그대로) | `AGENTS.md`, `ci.yml`, `.gitignore`, `docs/README.md`, `docs/PLAN.md` |
 | `seed` | 만든다 | 없을 때만 만든다 | `CLAUDE.md`, `docs/PRD.md` 등 뼈대, `.editorconfig` |
 | `removed` | — | 지우지 않고 알린다 | (예전 버전에서 빠진 파일) |
 
 - 표시는 줄 전체가 `<!-- harness:begin -->`(마크다운) 또는 `# harness:begin`(YAML·gitignore)인 줄만 인정한다. 설명 문장 안에 들어간 표시 문자열은 표시가 아니다.
-- `managed` 파일을 프로젝트에서 고치면 다음 갱신 때 덮어써진다. 공통으로 필요한 변경이면 이 저장소에서 고친다.
+- 공통으로 필요한 변경은 이 저장소에서 고치고 PR 로 합친 뒤 각 프로젝트가 upgrade 로 받는다. 프로젝트에서 먼저 고쳐 본 것이면 `status.sh` 의 "프로젝트가 고침" 목록에서 찾아 옮긴다.
 - 프로젝트 전용 내용은 `block` 파일의 구간 밖(예: `AGENTS.md` 2부, `ci.yml` 의 프로젝트 job, `PLAN.md` 2.1절)에 둔다.
 
 ## 스택

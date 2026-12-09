@@ -85,13 +85,81 @@ h_is_guarded() {
   return 1
 }
 
-h_write_version() { # $1=대상 $2=스택
-  cat > "$1/.harness-version" <<EOF
-# agent-harness 가 적용된 버전과 스택. upgrade.sh 가 읽고 갱신한다. 직접 고치지 않는다.
+# ── 파일 기록: 프로젝트가 고친 파일과 하네스가 바뀐 파일을 구분하기 위한 해시 ──
+# .harness-version 의 줄
+#   file <해시> <경로>   하네스가 마지막으로 넣은 내용 (block 파일은 표시 구간만)
+#   keep <해시> <경로>   사람이 프로젝트 것을 유지하기로 한 파일. 해시는 그때의 하네스 내용
+h_sha() { if command -v shasum >/dev/null 2>&1; then shasum -a 256; else sha256sum; fi | cut -d' ' -f1; }
+
+# 프로젝트 파일의 지금 해시. 없으면 "-", block 표시가 깨졌으면 "broken"
+h_cur_hash() { # $1=모드 $2=파일
+  [ -e "$2" ] || { printf -- '-'; return 0; }
+  if [ "$1" = block ]; then
+    h_block_check "$2" >/dev/null || { printf 'broken'; return 0; }
+    h_block_extract "$2" | h_sha
+  else h_sha < "$2"; fi
+}
+
+# 하네스가 넣을 내용의 해시
+h_new_hash() { # $1=모드 $2=스택 $3=경로
+  if [ "$1" = block ]; then h_block_extract "$H_ROOT/files/$3" | h_sha
+  else h_sha < "$(h_src "$2" "$3")"; fi
+}
+
+h_rec() { # $1=대상 $2=종류(file|keep) $3=경로
+  [ -f "$1/.harness-version" ] || return 0
+  awk -v k="$2" -v p="$3" '$1 == k && $3 == p { print $2; exit }' "$1/.harness-version"
+}
+
+# 모든 managed·block 파일의 "file <해시> <경로>" 줄 (설치 직후 기록용)
+h_records_fresh() { # $1=스택
+  local mode path
+  while IFS=$'\t' read -r mode path; do
+    case "$mode" in managed|block) printf 'file %s %s\n' "$(h_new_hash "$mode" "$1" "$path")" "$path" ;; esac
+  done <<< "$(h_entries "$1")"
+}
+
+# managed·block 파일 하나의 상태. "상태 기준해시" 를 출력한다(기준해시: 기록을 유지할 때 쓸 값).
+#   same        프로젝트 = 하네스 새 내용 (할 일 없음)
+#   take        하네스만 바뀜 → 받는다
+#   new         프로젝트에 없고 기록도 없음 → 새로 만든다
+#   local       프로젝트만 고침 → 그대로 둔다 (하네스에 올릴 후보)
+#   conflict    둘 다 바뀜 → 사람이 --keep / --take 로 정한다
+#   kept        유지하기로 한 파일, 그 뒤 하네스 변경 없음
+#   kept-stale  유지하기로 한 파일인데 하네스가 다시 바뀜 → 경고
+#   broken      block 표시가 깨짐
+# 기록이 없는 파일(--adopt, 0.1.0 설치본)은 하네스 새 내용과 같을 때만 고치지 않은 것으로 본다.
+h_classify() { # $1=대상 $2=스택 $3=모드 $4=경로
+  local base kept cur new
+  base="$(h_rec "$1" file "$4")"; kept="$(h_rec "$1" keep "$4")"
+  cur="$(h_cur_hash "$3" "$1/$4")"; new="$(h_new_hash "$3" "$2" "$4")"
+  if [ -n "$kept" ]; then
+    if [ "$kept" = "$new" ]; then echo "kept $kept"; else echo "kept-stale $kept"; fi; return 0
+  fi
+  [ "$cur" = broken ] && { echo "broken -"; return 0; }
+  [ "$cur" = "$new" ] && { echo "same $new"; return 0; }
+  if [ -z "$base" ]; then
+    if [ "$cur" = - ]; then echo "new $new"; else echo "conflict -"; fi; return 0
+  fi
+  if [ "$cur" = "$base" ]; then echo "take $new"
+  elif [ "$new" = "$base" ]; then echo "local $base"
+  else echo "conflict $base"; fi
+}
+
+h_write_version() { # $1=대상 $2=스택 $3=기록 파일(선택)
+  {
+    cat <<EOF
+# agent-harness 가 적용된 버전과 스택. install·upgrade 가 쓴다. 직접 고치지 않는다.
+# 예외: 아래에 upgrade=off 줄을 넣으면 upgrade.sh 가 이 프로젝트를 갱신하지 않는다(하네스에서 갈라져 나온 프로젝트).
 version=$H_VERSION
 stack=$2
 source=$H_SOURCE
 EOF
+    if [ -n "${3:-}" ] && [ -s "$3" ]; then
+      echo "# 파일 기록 (file: 하네스가 마지막으로 넣은 내용, keep: 프로젝트 것을 유지하기로 한 파일)"
+      cat "$3"
+    fi
+  } > "$1/.harness-version"
 }
 
 h_read_version_field() { # $1=대상 $2=필드

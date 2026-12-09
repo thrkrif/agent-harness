@@ -65,7 +65,9 @@ rm -f "$STAGE/.block"
 (cd "$STAGE" && find . -type f) | while IFS= read -r f; do
   f="${f#./}"; mkdir -p "$T/$(dirname "$f")"; cp -p "$STAGE/$f" "$T/$f"
 done
-h_write_version "$T" "$STACK"
+h_records_fresh "$STACK" > "$STAGE.rec"
+h_write_version "$T" "$STACK" "$STAGE.rec"
+rm -f "$STAGE.rec"
 
 n="$(printf '%s\n' "$ENTRIES" | grep -vc '^removed' || true)"
 echo "== 하네스 $H_VERSION 설치 완료 (스택: $STACK, 파일 ${n}개) → $T"
