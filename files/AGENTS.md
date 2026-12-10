@@ -35,7 +35,7 @@ AI 에이전트(Claude Code, Codex 등)와 사람 모두가 따르는 프로젝�
 | `hotfix/<이름>` | 운영 긴급 수정 | `main` → `main`(사람이 병합) + `develop` |
 
 - 브랜치 이름: 소문자·숫자·`.`·`-`·`_` (예: `feature/login`, `release/0.1.0`). 문서 작업도 `feature/` 를 쓴다.
-- **에이전트는** main 에 직접 commit/push 하지 않고, main 대상 PR 을 만들지 않으며, PR 을 병합하지 않는다(MVP 모드는 4장). PR 은 항상 `--base develop`.
+- **에이전트는** main 에 직접 commit/push 하지 않고, main 대상 PR 을 만들지 않으며, main 대상 PR 은 병합하지 않는다(develop 대상 병합은 4장). PR 은 항상 `--base develop`.
 - 에이전트는 커밋·push·PR 까지 하고, **사람이 PR 에서 diff 를 확인해 병합한다.** 확인 지점을 커밋 전이 아니라 병합 전에 두는 이유: feature 브랜치의 커밋·push 는 Branch Protection 이 develop·main 을 막아 주어 위험하지 않고, 코드가 실제로 합쳐지는 곳은 병합이며, 동료가 생겨도 같은 자리에서 리뷰할 수 있다.
 - PR 설명에 "무엇을 만들었고 무엇을 정했는지"를 적는다.
 - force push, `git reset --hard`, `git clean -f` 는 사용하지 않는다.
@@ -52,9 +52,9 @@ AI 에이전트(Claude Code, Codex 등)와 사람 모두가 따르는 프로젝�
 - scope(선택): 10장 목록.
 - 제목은 한 줄, 마침표 없음. 하나의 커밋 = 하나의 논리적 변경.
 
-## 4. MVP 모드와 연속 진행 (한시)
+## 4. 연속 진행과 develop 병합
 
-사람이 MVP 훅을 설치했을 때만(`docs/guides/agent-hooks.md` 2장) 적용한다. 운영용 훅이면 이 장 전체가 적용되지 않는다. MVP 가 끝나면 사람이 운영용 훅으로 되돌리고(실제 사용자를 받기 전, 또는 함께 작업하는 사람이 생기면. PLAN 의 해당 작업은 10장), 그 뒤에는 3장대로 사람이 병합한다.
+에이전트가 **develop 대상** PR 을 병합하는 규칙이다. 가드(`guard-bash.sh`)가 develop 대상만 허용하고 main 대상은 막는다(`docs/guides/agent-hooks.md` 2장). 함께 작업하는 사람이 생기면 이 허용을 조일지 정하고(PLAN 의 해당 작업은 10장), 조이면 3장대로 사람이 병합한다.
 
 - **병합**: 에이전트가 자기 PR 을 병합할 수 있다. develop 대상 PR 이고 `gh pr checks <번호>` 에서 `CI 통과` 가 성공일 때만 `gh pr merge <번호> --merge` 로 병합하며(대기 중이면 기다린다), `--admin` 은 쓰지 않는다.
 - **연속 진행**: 에이전트가 혼자 해결할 수 있는 일은 멈추지 않고, 사람만 할 수 있는 일만 모아서 묻는다. 작업마다 "다음 진행할까요?"를 묻지 않는다. 확인은 PR 설명과 마일스톤 종료 점검(PLAN 2장 규칙 11)에서 몰아서 한다.

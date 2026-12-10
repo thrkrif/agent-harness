@@ -66,7 +66,7 @@ based_on:
 | 번호 | 내용 | 필요한 작업 |
 |---|---|---|
 | H-1 | GitHub 서버 규칙(Ruleset): main·develop 에 PR 필수, 필수 검사 `CI 통과`, force push·삭제 금지, 규칙을 건너뛸 수 있는 계정 없음. 설정 파일은 하네스의 `rulesets/project.json` (적용 방법은 하네스 README "서버 규칙 적용") | T-001 |
-| H-2 | MVP 동안 쓰는 에이전트 훅(`guard-bash-mvp`)을 운영용(`guard-bash`)으로 복귀: `! bash tools/hooks-ctl.sh install` 후 `.claude/` 변경 커밋. main 대상 PR 에 MVP 훅이 남아 있으면 CI 가 막는다. 같은 때 에이전트용 GitHub 계정 분리(관리자 권한 없는 토큰, Ruleset 승인 수 1)를 정한다 | 마지막 마일스톤 |
+| H-2 | 에이전트의 develop 병합 허용(`guard-bash`, `gh pr merge` 는 develop 대상만)을 유지할지 판단: 함께 작업하는 사람이 생기거나 실제 사용자를 받기 전에, 허용을 조이려면 `tools/hooks-src/guard-bash.sh` 의 병합 규칙을 바꾸고 사람이 `! bash tools/hooks-ctl.sh install` 로 반영. 같은 때 에이전트용 GitHub 계정 분리도 판단한다 | 마지막 마일스톤 |
 
 ## 6. 위험
 

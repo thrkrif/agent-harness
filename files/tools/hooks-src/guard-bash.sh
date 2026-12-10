@@ -3,13 +3,8 @@
 #   exit 2 = 정책 위반(차단), exit 70 = 내부 오류(런처가 훅 고장으로 처리)
 # 한계: 셸 문자열을 단순 토큰화하므로 변수 치환·eval·bash -c·스크립트 안의 명령 같은
 #       우회까지는 막지 못한다. 실제 보호는 GitHub Branch Protection 과 병행해야 한다.
-# 모드: 운영용(기본)은 gh pr merge 를 막는다. MVP 모드는 guard-bash-mvp.sh 가 이 파일을 불러 실행하며
-#       gh pr merge 를 허용하되 --admin 은 막는다. 규칙은 이 파일 한 곳에만 둔다.
-#       모드는 실행된 파일 이름($0)으로 정한다. 환경 변수로 정하면 바깥 환경이 모드를 바꿀 수 있어서다.
-case "$(basename "$0")" in
-  guard-bash-mvp.sh) GUARD_MODE=mvp; HOOK_NAME="guard-bash-mvp" ;;
-  *)                 GUARD_MODE=prod; HOOK_NAME="guard-bash" ;;
-esac
+# gh pr merge: develop 대상 PR 만 허용한다(CI 통과 확인은 에이전트 규칙). main 대상, --admin, 대상을 알 수 없는 경우는 막는다.
+HOOK_NAME="guard-bash"
 . "$(cd "$(dirname "$0")" && pwd)/_lib.sh"
 
 PROTECTED_RE='^(main|master)$'                # 직접 push/commit 금지
@@ -625,11 +620,29 @@ while IFS= read -r seg; do
         [ "$base" != "develop" ] && deny "develop 이외 대상 PR 생성 차단: $base" "git flow: 에이전트의 PR 은 항상 --base develop. main 대상(release/hotfix)은 사용자가 직접 만듭니다."
       fi
       if [ "$g1" = "pr" ] && [ "$g2" = "merge" ]; then
-        [ "$GUARD_MODE" = mvp ] || deny "gh pr merge 차단" "병합은 사용자가 직접 수행합니다."
-        # MVP 모드: CI 통과 후 에이전트의 PR 병합 허용 (CI 통과 확인은 에이전트 규칙, --admin 은 CI 우회라 차단)
+        # --admin 은 CI 를 건너뛰는 병합이라 막는다
         for a in "${args[@]}"; do
           [ "$a" = "--admin" ] && deny "gh pr merge --admin 차단" "CI 를 건너뛰는 병합은 사용자가 직접 수행합니다."
         done
+        # 병합 대상 PR 의 기준(base) 브랜치가 develop 일 때만 허용한다. PR 번호·URL·브랜치는 옵션 값이 아닌 첫 인자
+        target=""; repo=""; skip=0
+        for a in "${args[@]:2}"; do
+          if [ "$skip" = repo ]; then repo="$a"; skip=0; continue; fi
+          if [ "$skip" = 1 ]; then skip=0; continue; fi
+          case "$a" in
+            -R|--repo) skip=repo ;;
+            --repo=*) repo="${a#--repo=}" ;;
+            -t|--subject|-b|--body|-F|--body-file|--match-head-commit|-A|--author-email) skip=1 ;;
+            -*) ;;
+            *) [ -z "$target" ] && target="$a" ;;
+          esac
+        done
+        view=(gh pr view)
+        [ -n "$target" ] && view+=("$target")
+        [ -n "$repo" ] && view+=(--repo "$repo")
+        pr_base="$("${view[@]}" --json baseRefName -q .baseRefName 2>/dev/null)" || pr_base=""
+        [ -z "$pr_base" ] && deny "gh pr merge 차단 (PR 의 기준 브랜치를 확인하지 못함)" "develop 대상 PR 인지 확인할 수 없으면 병합하지 않습니다. 사용자가 직접 수행하세요."
+        [ "$pr_base" != "develop" ] && deny "develop 이외 대상 PR 병합 차단: $pr_base" "main 대상(release/hotfix) 병합은 사용자가 직접 수행합니다."
       fi
       # gh 로그인 토큰을 화면에 꺼내면 대화 기록에 남고, 그 토큰으로 가드 밖(curl 등)에서 무엇이든 보낼 수 있다
       if [ "$g1" = "auth" ]; then
