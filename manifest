@@ -13,11 +13,9 @@
 # ── 에이전트 훅 (원본. 설치본 .claude/ 는 사람이 hooks-ctl.sh install 로 만든다) ──
 managed tools/hooks-src/_lib.sh
 managed tools/hooks-src/guard-bash.sh
-managed tools/hooks-src/guard-bash-mvp.sh
 managed tools/hooks-src/guard-files.sh
 managed tools/hooks-src/run-guard.sh
 managed tools/hooks-src/settings.template.json
-managed tools/hooks-src/settings.mvp.template.json
 managed tools/hooks-src/tests/run.sh
 managed tools/hooks-ctl.sh
 
@@ -54,3 +52,7 @@ seed    docs/plan-archive/decisions.md
 seed    .env.example
 seed    .editorconfig
 block   .gitignore
+
+# ── 0.3.0 에서 빠진 파일 (가드를 guard-bash.sh 하나로 합침) ──
+removed tools/hooks-src/guard-bash-mvp.sh
+removed tools/hooks-src/settings.mvp.template.json

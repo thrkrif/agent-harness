@@ -155,7 +155,7 @@ if [ "$run_hooks" = 1 ] || [ "$run_policy" = 1 ]; then
   done
   if [ "$run_hooks" = 1 ]; then
     HK="$STAGE/hooks"; mkdir "$HK"; hf=()
-    for f in _lib.sh guard-bash.sh guard-bash-mvp.sh guard-files.sh run-guard.sh; do
+    for f in _lib.sh guard-bash.sh guard-files.sh run-guard.sh; do
       if [ -f "$CHK/tools/hooks-src/$f" ]; then cp "$CHK/tools/hooks-src/$f" "$HK/"; hf+=("$f"); fi
     done
     (cd "$HK" && for f in "${hf[@]}"; do printf '%s  %s\n' "$(h_sha < "$f")" "$f"; done > MANIFEST.sha256)
@@ -220,8 +220,6 @@ echo
 echo "다음은 사람이 한다:"
 echo "  1. 바뀐 내용 확인: git -C $T diff"
 if printf '%s\n' "$changed" | grep -q 'tools/hooks-src/'; then
-  mode_hint=""
-  grep -q 'guard-bash-mvp' "$T/.claude/settings.json" 2>/dev/null && mode_hint="HOOKS_MODE=mvp "
-  echo "  2. 훅 원본이 바뀜: ${mode_hint}bash tools/hooks-ctl.sh install  → .claude/ 변경도 함께 커밋 (CI 가 원본·설치본 일치를 검사)"
+  echo "  2. 훅 원본이 바뀜: bash tools/hooks-ctl.sh install  → .claude/ 변경도 함께 커밋 (CI 가 원본·설치본 일치를 검사)"
 fi
 echo "  3. feature 브랜치에서 커밋하고 develop 대상 PR 로 올린다"

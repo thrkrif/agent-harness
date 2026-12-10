@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 0.3.0
+
+에이전트 가드를 하나로 합친다. 릴리스(main 병합)마다 운영용·MVP 용 훅을 갈아 끼우는 비용이 보호 효과보다 커서다.
+
+- `guard-bash.sh` 만 남긴다. `gh pr merge` 는 `gh pr view` 로 확인한 기준 브랜치가 develop 일 때만 허용하고, main 대상·확인 실패·`--admin` 은 차단한다
+- 없어진 파일: `tools/hooks-src/guard-bash-mvp.sh`, `tools/hooks-src/settings.mvp.template.json` (manifest 의 `removed` 로 남겨 upgrade 가 알린다)
+- `HOOKS_MODE` 설치 옵션과 main 대상 PR 의 MVP 훅 검사(`check_no_mvp_hook`, CI 단계)를 걷어 낸다
+- `AGENTS.md` 4장을 "연속 진행과 develop 병합"으로 고치고, 가드 설명 문서와 템플릿 PLAN 의 복귀 작업(H-2)을 새 규칙에 맞춘다
+- 0.2.0 설치본: 위 파일들을 프로젝트가 고친 경우 upgrade 가 멈춘다. 프로젝트가 같은 변경을 이미 했다면 `--take` 로 하네스 것을 받는다. 설치본 `.claude/` 는 사람이 `bash tools/hooks-ctl.sh install` 로 다시 만든다 (옛 `guard-bash-mvp.sh` 설치본은 사라진다)
+
 ## 0.2.0
 
 프로젝트가 하네스를 고쳐 써도 갱신 때 사라지지 않게 한다.
