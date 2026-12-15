@@ -25,7 +25,7 @@ covers:
 - clone 후 한 번 실행: `bash tools/setup-git-hooks.sh` (상태 확인: `--check`). 권장: `gitleaks` 설치.
 - 서버 규칙: main·develop 에 PR 필수, 필수 상태 검사 **`CI 통과`** 하나, force push·삭제 금지, 규칙을 건너뛸 수 있는 계정 없음. 건너뛴 job 은 통과, 실패는 실패로 센다.
 - CI 의 하네스 job(`policy`, `secrets`, `docs`, `hooks`)은 `ci.yml` 의 `harness:begin`~`harness:end` 구간에 있다. 프로젝트 job(빌드·테스트)은 구간 밖에 두고 `ci-pass` 의 `needs` 에 넣는다.
-- 문서 검사: `bash tools/docs-check.sh` (머리말·`based_on` 버전·링크·PRD 기능 ID(FR)·화면 ID(SCR)로 API·PLAN·DESIGN 추적, 완료 작업의 PLAN 보관, 자세한 내용은 [docs/README.md](../README.md)). CI 는 오류로, pre-commit(②)은 경고로만 처리한다. `--matrix`는 검사 대신 FR 추적표(FR마다 API·BE·FE 작업)를 출력한다(마일스톤 종료 점검용). `--base <참조>`를 주면 `covers` 검사(바뀐 코드를 설명하는 문서가 함께 바뀌었는지)도 한다. CI 는 PR 의 대상 브랜치를, pre-commit 은 `origin/develop` 을 기준으로 쓰고, 문서를 고칠 내용이 없는 PR 은 커밋 메시지의 `Docs-Unchanged: <사유>` 줄로 건너뛴다.
+- 문서 검사: `bash tools/docs-check.sh` (머리말·`based_on` 버전·링크·PRD 기능 ID(FR)·화면 ID(SCR)로 API·PLAN·DESIGN 추적, 완료 작업의 PLAN 보관, 떼어 낸 작업의 부분 진행 기록, 자세한 내용은 [docs/README.md](../README.md)). CI 는 오류로, pre-commit(②)은 경고로만 처리한다. `--matrix`는 검사 대신 FR 추적표(FR마다 API·BE·FE 작업)를 출력한다(마일스톤 종료 점검용). `--base <참조>`를 주면 `covers` 검사(바뀐 코드를 설명하는 문서가 함께 바뀌었는지)도 한다. CI 는 PR 의 대상 브랜치를, pre-commit 은 `origin/develop` 을 기준으로 쓰고, 문서를 고칠 내용이 없는 PR 은 커밋 메시지의 `Docs-Unchanged: <사유>` 줄로 건너뛴다.
 - 테스트: `bash tools/tests/git-policy.sh` (②), `bash tools/hooks-src/tests/run.sh` (①), `bash tools/tests/docs-check.sh` (문서 검사).
 
 ## 2. 보안 가드 (에이전트 훅)
