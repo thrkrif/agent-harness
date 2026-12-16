@@ -76,7 +76,7 @@ cat <<EOF
 다음은 사람이 한다:
   1. 브랜치: main 에 바로 커밋하지 않는다. 첫 커밋은 develop 에서 (git switch -c develop)
   2. git 훅:      bash tools/setup-git-hooks.sh
-  3. 에이전트 훅: HOOKS_MODE=mvp bash tools/hooks-ctl.sh install   (MVP 동안. 운영용은 HOOKS_MODE 없이)
+  3. 에이전트 훅: bash tools/hooks-ctl.sh install
                   → 만들어진 .claude/ 를 함께 커밋한다 (CI 가 원본·설치본 일치를 검사)
   4. 채우기:      AGENTS.md 2부(8~11장), docs/PRD.md 등의 <프로젝트 이름> 과 빈 칸
   5. GitHub:      CI 를 한 번 돌린 뒤 main 생성(git push origin develop:main)과 Ruleset 적용

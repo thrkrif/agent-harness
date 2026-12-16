@@ -1,5 +1,24 @@
 # CHANGELOG
 
+## 0.4.0
+
+작업의 일부를 떼어 내 끝냈는데 원래 작업 문서가 갱신되지 않아, 이미 고친 문제가 열린 일로 남던 허점을 막는다. 일부를 새 번호로 떼어 내면 연결이 제목 글자("(T-079 일부)")에만 남아 사람도 검사도 따라가지 못했다.
+
+- `docs/PLAN.md` 2장 규칙 1: 작업을 나눌 때는 접미사를 쓴다. 통째로 나누면 `T-035a`·`T-035b`, 원래 작업을 열어 둔 채 일부만 떼면 `T-079a`. 새 번호는 관계없는 새 일에만. 떼어 낸 작업을 끝내는 PR 은 원래 작업 아래에 `  - 부분 진행(날짜, T-079a): 끝난 것 · 남은 것` 줄을 더한다
+- `tools/docs-check.sh` 8번: 접미사 작업이 `[x]` 인데 원래 작업이 `[ ]` 이고 그 번호를 적은 `부분 진행` 줄이 없으면 오류. 원래 작업이 없거나(통째로 나눔) 이미 끝났으면 건너뛴다
+- `docs/README.md` 검사 표와 `docs/guides/agent-hooks.md` 에 새 검사를 적는다
+- 갱신하는 프로젝트: PLAN 에 접미사 작업이 끝났는데 원래 작업이 열려 있으면 CI 가 막는다. 원래 작업에 `부분 진행` 줄을 더하면 된다
+
+## 0.3.0
+
+에이전트 가드를 하나로 합친다. 릴리스(main 병합)마다 운영용·MVP 용 훅을 갈아 끼우는 비용이 보호 효과보다 커서다.
+
+- `guard-bash.sh` 만 남긴다. `gh pr merge` 는 `gh pr view` 로 확인한 기준 브랜치가 develop 일 때만 허용하고, main 대상·확인 실패·`--admin` 은 차단한다
+- 없어진 파일: `tools/hooks-src/guard-bash-mvp.sh`, `tools/hooks-src/settings.mvp.template.json` (manifest 의 `removed` 로 남겨 upgrade 가 알린다)
+- `HOOKS_MODE` 설치 옵션과 main 대상 PR 의 MVP 훅 검사(`check_no_mvp_hook`, CI 단계)를 걷어 낸다
+- `AGENTS.md` 4장을 "연속 진행과 develop 병합"으로 고치고, 가드 설명 문서와 템플릿 PLAN 의 복귀 작업(H-2)을 새 규칙에 맞춘다
+- 0.2.0 설치본: 위 파일들을 프로젝트가 고친 경우 upgrade 가 멈춘다. 프로젝트가 같은 변경을 이미 했다면 `--take` 로 하네스 것을 받는다. 설치본 `.claude/` 는 사람이 `bash tools/hooks-ctl.sh install` 로 다시 만든다 (옛 `guard-bash-mvp.sh` 설치본은 사라진다)
+
 ## 0.2.0
 
 프로젝트가 하네스를 고쳐 써도 갱신 때 사라지지 않게 한다.

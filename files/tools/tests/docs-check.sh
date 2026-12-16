@@ -250,7 +250,35 @@ expect_msg "두 번 메시지" "T-006 절이 보관 문서에 두 번 있음" --
 d="$(fresh)"; frset "$d" "$API_OK" "$PLAN_OK"; rm "$d/docs/plan-archive/M1.md"
 expect 1 "보관 문서가 하나도 없어도 완료 작업은 검사" --root "$d"
 
-echo "== ⑩ FR 추적표 (--matrix)"
+echo "== ⑩ 떼어 낸 작업 (접미사 작업을 끝내면 원래 작업에 부분 진행)"
+SPLIT='- [ ] T-079 [공통] 모바일 비율 점검
+  - 완료: 모든 화면 확인
+- [x] T-079a [공통] 헤더 메뉴 접기'
+d="$(fresh)"; frset "$d" "$API_OK" "$PLAN_OK
+$SPLIT"
+expect 1 "접미사 작업을 끝냈는데 원래 작업에 부분 진행이 없음 (T-079·T-091 사례)" --root "$d"
+expect_msg "부분 진행 없음 메시지" "T-079a 를 끝냈는데 열려 있는 T-079 아래에 T-079a 를 적은 \"부분 진행\" 줄이 없음" --root "$d"
+d="$(fresh)"; frset "$d" "$API_OK" "$PLAN_OK
+- [ ] T-079 [공통] 모바일 비율 점검
+  - 완료: 모든 화면 확인
+  - 부분 진행(2026-12-15, T-079a): 헤더 메뉴 고침 · 남은 것: 나머지 화면
+- [x] T-079a [공통] 헤더 메뉴 접기"
+expect 0 "원래 작업에 부분 진행이 있으면 통과" --root "$d"
+d="$(fresh)"; frset "$d" "$API_OK" "$PLAN_OK
+- [ ] T-079 [공통] 모바일 비율 점검
+  - 부분 진행(2026-12-15, T-079b): 다른 조각만 적음
+- [x] T-079a [공통] 헤더 메뉴 접기"
+expect 1 "부분 진행에 그 접미사 번호가 없으면 실패" --root "$d"
+d="$(fresh)"; frset "$d" "$API_OK" "$PLAN_OK
+- [x] T-035a [공통] 통째로 나눈 앞부분
+- [x] T-035b [공통] 통째로 나눈 뒷부분"
+expect 0 "원래 작업이 없으면(통째로 나눔) 검사하지 않음" --root "$d"
+d="$(fresh)"; frset "$d" "$API_OK" "$PLAN_OK
+- [ ] T-079a [공통] 아직 진행 중인 조각
+- [ ] T-079 [공통] 원래 작업"
+expect 0 "떼어 낸 작업이 열려 있으면 검사하지 않음" --root "$d"
+
+echo "== ⑪ FR 추적표 (--matrix)"
 # expect_out <라벨> <패턴> <인자...>   (stdout 에 패턴이 있어야 하고 종료 코드는 0)
 expect_out() { local label="$1" pat="$2"; shift 2; local out rc; out="$(bash "$CHECK" "$@" 2>/dev/null)"; rc=$?
   if [ "$rc" = 0 ] && printf '%s' "$out" | grep -qF -- "$pat"; then ok; else bad "$label (rc=$rc, 출력에 '$pat' 없음)"; fi; }

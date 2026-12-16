@@ -30,8 +30,8 @@ no_project_names() { ! grep -rqiE 'every-?study|모두의 스터디|everystudy' 
 has_line() { grep -qF -- "$2" "$1"; }
 hooks_selftest() { # 대상의 훅 원본을 임시로 빌드해 훅 자체 테스트를 돌린다 (hooks-ctl.sh verify 와 같은 일)
   local d; d="$(mktemp -d "$T0/hooks.XXXXXX")"
-  cp "$1"/tools/hooks-src/{_lib.sh,guard-bash.sh,guard-bash-mvp.sh,guard-files.sh,run-guard.sh} "$d/"
-  (cd "$d" && shasum -a 256 _lib.sh guard-bash.sh guard-bash-mvp.sh guard-files.sh run-guard.sh > MANIFEST.sha256)
+  cp "$1"/tools/hooks-src/{_lib.sh,guard-bash.sh,guard-files.sh,run-guard.sh} "$d/"
+  (cd "$d" && shasum -a 256 _lib.sh guard-bash.sh guard-files.sh run-guard.sh > MANIFEST.sha256)
   HOOKS_DIR="$d" bash "$1/tools/hooks-src/tests/run.sh"
 }
 yaml_ok() { python3 -c 'import sys,yaml; yaml.safe_load(open(sys.argv[1]))' "$1"; }

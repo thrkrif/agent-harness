@@ -22,6 +22,8 @@
 #   7. (docs/PLAN.md 가 있을 때) PLAN 보관. 완료([x]) 작업 아래에 FR 줄 말고 상세가 남았는가,
 #      완료 작업마다 docs/plan-archive/*.md 에 "## T-번호" 절이 있는가, 보관된 작업이 PLAN 에서
 #      다시 열리거나(- [ ]) 지워졌는가
+#   8. (docs/PLAN.md 가 있을 때) 떼어 낸 작업. 접미사 작업(T-079a)을 끝냈는데 원래 작업(T-079)이 열려 있으면,
+#      원래 작업 아래에 그 번호를 적은 "  - 부분 진행" 줄이 있는가
 #
 # 한계: 문서 내용이 바뀌었는데 version 을 올리지 않은 경우는 알 수 없다 (사람이 판단).
 #       covers 검사는 문서 파일이 바뀌었는지만 본다. 맞게 고쳤는지는 리뷰가 본다.
@@ -39,7 +41,7 @@ while [ $# -gt 0 ]; do
     --base) [ -n "${2:-}" ] || { echo "--base 에 git 참조가 필요합니다 (예: origin/develop)" >&2; exit 2; }
             BASE="$2"; shift ;;
     --matrix) MATRIX=1 ;;
-    -h|--help) sed -n '2,26p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,28p' "$0"; exit 0 ;;
     *) echo "알 수 없는 옵션: $1" >&2; exit 2 ;;
   esac
   shift
@@ -429,6 +431,34 @@ if [ -f "$PLAN_DOC" ]; then
       for (a in missing) printf "%s\t%d\t%s 가 PLAN 에 없음 (보관된 작업은 PLAN 에서 지우지 않는다)\n", missing[a], aline[a], a
     }
   ' "$PLAN_DOC" ${archives[@]+"${archives[@]}"})
+fi
+
+# ── 8. 떼어 낸 작업: 원래 작업에 부분 진행을 남긴다 (PLAN 2장 규칙 1) ──
+# 원래 작업의 일부만 떼어 내 끝내면, 원래 작업의 글은 처음 그대로 남아 이미 고친 문제가 열린 일로 보인다
+# (일부를 새 번호로 떼어 내 연결이 제목 글자에만 남은 사례). 떼어 낸 작업은 접미사(T-079a)를 쓰므로 번호만으로 원래 작업을 찾는다.
+#   T-079a 가 [x] 이고 T-079 가 PLAN 에 [ ] 로 있으면, T-079 아래에 "  - 부분 진행" 으로 시작하고
+#   "T-079a" 를 담은 줄이 있어야 한다. 원래 작업이 없거나(통째로 나눔) 이미 끝났으면 검사하지 않는다
+if [ -f "$PLAN_DOC" ]; then
+  while IFS=$'\t' read -r doc line msg; do
+    [ -n "$doc" ] && report "$doc" "떼어 낸 작업 ${line}행: $msg" \
+      "원래 작업의 일부를 떼어 낸 작업(접미사 T-079a)을 끝내는 PR 에서, 열려 있는 원래 작업 아래에 '  - 부분 진행(날짜, T-079a): 끝난 것 · 남은 것' 줄을 더하세요 (PLAN 2장 규칙 1)."
+  done < <(LC_ALL=C awk '
+    /^- \[.\] T-/ {
+      t = $0; match(t, /T-[0-9A-Za-z]+/); t = substr(t, RSTART, RLENGTH)
+      state[t] = ($0 ~ /^- \[x\]/) ? "x" : "o"; pline[t] = FNR; cur = t; next
+    }
+    /^  / { if (cur != "" && $0 ~ /^  - 부분 진행/) partial[cur] = partial[cur] " " $0; next }
+    /^[^ \t]/ { cur = "" }
+    END {
+      for (c in state) {
+        if (state[c] != "x" || c !~ /^T-[0-9]+[a-z]$/) continue
+        p = substr(c, 1, length(c) - 1)
+        if (!(p in state) || state[p] != "o") continue
+        if (index(partial[p], c) == 0)
+          printf "PLAN.md\t%d\t%s 를 끝냈는데 열려 있는 %s 아래에 %s 를 적은 \"부분 진행\" 줄이 없음\n", pline[p], c, p, c
+      }
+    }
+  ' "$PLAN_DOC")
 fi
 
 if [ "$ERR" -gt 0 ]; then
