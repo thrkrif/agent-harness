@@ -39,6 +39,7 @@ block   .github/workflows/ci.yml
 block   AGENTS.md
 seed    CLAUDE.md
 managed docs/guides/agent-hooks.md
+managed docs/guides/workflow.md
 block   docs/README.md
 block   docs/PLAN.md
 
