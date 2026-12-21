@@ -11,7 +11,7 @@ AI 에이전트(Claude Code, Codex 등)와 사람이 **같은 규칙으로** 일
 | ② 로컬 git 훅 | `.githooks/`, `tools/git-policy.sh` | 커밋 메시지·브랜치 이름·main 직접 push·시크릿 파일명 |
 | ③ CI | `.github/workflows/ci.yml` 하네스 구간 | 위 규칙을 서버에서 다시 검사. 서버 규칙(Ruleset)의 필수 검사 `CI 통과` |
 | 문서 | `docs/README.md`·`docs/PLAN.md` 하네스 구간, `tools/docs-check.sh`, 문서 뼈대 | 문서 계층·머리말(`based_on`·`covers`)·FR 추적·PLAN 진행 규칙과 그 검사 |
-| 시작 절차 | `docs/guides/workflow.md` | 인터뷰 → PRD → 구조 → 명세 → PLAN → 구현. 단계마다 만드는 것과 다음 단계로 넘어가는 조건, 인터뷰 질문 목록 |
+| 시작 절차 | `docs/guides/workflow.md` | 새 프로젝트 감지와 시작 인터뷰 제안, 인터뷰 → PRD → 구조 → 명세 → PLAN → 구현. 단계마다 만드는 것과 다음 단계로 넘어가는 조건, 인터뷰 질문 목록 |
 
 자세한 동작은 [`files/docs/guides/agent-hooks.md`](files/docs/guides/agent-hooks.md).
 
@@ -24,9 +24,9 @@ AI 에이전트(Claude Code, Codex 등)와 사람이 **같은 규칙으로** 일
 | `/deep-interview` | 0. 인터뷰: 처음 설명을 질문으로 구체화해 PRD 의 칸을 채운다 |
 | `/ralplan` | 4. 계획: PLAN 을 쓰고 다른 에이전트의 검토를 거쳐 확정한다 |
 
-- OMC 가 없어도 절차는 끊기지 않는다. `workflow.md` 3장에 단계마다 OMC 없이 하는 방법(대화로 질문, 다른 에이전트에게 검토)이 있다. `AGENTS.md` 만 읽는 Codex 도 이 방법을 따른다.
+- OMC 가 없어도 절차는 끊기지 않는다. `workflow.md` 4장에 단계마다 OMC 없이 하는 방법(대화로 질문, 다른 에이전트에게 검토)이 있다. `AGENTS.md` 만 읽는 Codex 도 이 방법을 따른다.
 - 훅·CI·문서 검사는 OMC 와 관계없이 동작한다. OMC 에 기대는 곳은 위 두 단계뿐이다.
-- 나중에 OMC 스킬을 직접 만든 스킬로 바꾸려면 `workflow.md` 1장 표의 도구 열만 바꾸면 된다.
+- 나중에 OMC 스킬을 직접 만든 스킬로 바꾸려면 `workflow.md` 2장 표의 도구 열만 바꾸면 된다.
 
 ## 쓸 버전 고르기 (릴리스 태그)
 

@@ -6,6 +6,8 @@
 
 - `docs/guides/workflow.md` (managed, 새 파일): 단계별로 만드는 것·도구·끝 조건, PRD 틀의 장에서 뽑은 인터뷰 질문, OMC 가 없을 때의 방법
 - `AGENTS.md` 2장: 순서에 인터뷰를 더하고 `/ralplan` 대신 `workflow.md` 를 가리킨다. 1부가 OMC 스킬 이름에 직접 기대지 않게 한다
+- **시작 감지** (`AGENTS.md` 2장, `workflow.md` 1장): `docs/PRD.md` 제목에 `<프로젝트 이름>` 이 남아 있으면 에이전트가 요청받은 일보다 먼저 시작 인터뷰를 제안한다. 기존 기획 문서가 있으면 PRD 로 옮길지 함께 묻는다. 인터뷰를 시작하는 말을 사람이 기억하지 않아도 되게 하기 위해서다
+- `install.sh` 마지막 안내 4번: "PRD 빈 칸을 손으로 채우기" 대신 "세션을 열면 시작 인터뷰를 제안한다"로 바꾼다. 손으로 먼저 채우면 감지되지 않는다
 - `README.md`: 시작 절차가 OMC 의 `/deep-interview`·`/ralplan` 을 쓰는 구조라 OMC 설치를 권장한다고 적는다
 - `docs/README.md` 1장(새로 설치할 때만 들어가는 칸)에 `workflow.md` 줄을 더한다
 - 갱신하는 프로젝트: `workflow.md` 가 새로 생기고 `AGENTS.md` 구간이 바뀐다. `docs/README.md` 1장은 프로젝트 칸이라 필요하면 손으로 한 줄 더한다
