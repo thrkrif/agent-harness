@@ -16,7 +16,9 @@ AI 에이전트(Claude Code, Codex 등)와 사람 모두가 따르는 프로젝�
 
 ## 2. 문서 규칙
 
-작업 순서: PRD → ARCHITECTURE(+ADR) → API·데이터 명세 → `/ralplan` 으로 PLAN → 구현. 문서 지도와 작성 규칙은 [`docs/README.md`](docs/README.md).
+작업 순서: 인터뷰 → PRD → ARCHITECTURE(+ADR) → API·데이터 명세 → PLAN → 구현. 단계마다 무엇을 만들고 언제 다음 단계로 넘어가는지는 [`docs/guides/workflow.md`](docs/guides/workflow.md), 문서 지도와 작성 규칙은 [`docs/README.md`](docs/README.md).
+
+- **시작 감지**: `docs/PRD.md` 제목에 `<프로젝트 이름>` 이 남아 있으면(설치 직후의 틀) 새 프로젝트로 보고, 요청받은 일을 하기 전에 시작 인터뷰를 할지 사람에게 한 번 묻는다. 저장소에 기존 기획 문서가 있으면 그것을 PRD 로 옮길지도 함께 묻는다 (`docs/guides/workflow.md` 1장).
 
 - **상위 문서가 바뀌면 하위 문서를 함께 확인한다.** 문서 머리말의 `based_on` 이 관계를 나타내고, 버전이 어긋나면 CI(`bash tools/docs-check.sh`)가 "오래됨"으로 막는다. 의미 있는 변경이면 그 문서의 `version` 을 올린다.
 - **한 사실은 한 곳에만 쓴다.** 값을 복사하지 않고 원본 위치를 가리킨다 (`docs/README.md` 3장).

@@ -78,7 +78,9 @@ cat <<EOF
   2. git 훅:      bash tools/setup-git-hooks.sh
   3. 에이전트 훅: bash tools/hooks-ctl.sh install
                   → 만들어진 .claude/ 를 함께 커밋한다 (CI 가 원본·설치본 일치를 검사)
-  4. 채우기:      AGENTS.md 2부(8~11장), docs/PRD.md 등의 <프로젝트 이름> 과 빈 칸
+  4. 시작:        에이전트 세션을 열면 docs/PRD.md 가 틀 그대로인 것을 보고 시작 인터뷰를 제안한다
+                  → PRD 등의 <프로젝트 이름> 과 빈 칸은 인터뷰로 채운다 (먼저 손으로 채우면 제안이 나오지 않는다)
+                  → AGENTS.md 2부(8~11장)는 스택을 정한 뒤(단계 2) 채운다. 순서: docs/guides/workflow.md
   5. GitHub:      CI 를 한 번 돌린 뒤 main 생성(git push origin develop:main)과 Ruleset 적용
                   gh api -X POST repos/<소유자>/<저장소>/rulesets --input $H_ROOT/rulesets/project.json
                   → 하네스 README "서버 규칙 적용", docs/PLAN.md 5장 H-1

@@ -12,6 +12,7 @@ status: confirmed
 
 | 하려는 일 | 먼저 읽을 문서 |
 |---|---|
+| 프로젝트를 시작하는 순서 (인터뷰 → PRD → … → PLAN) | [guides/workflow.md](guides/workflow.md) |
 | 무엇을 만드는지, 규칙이 뭔지 (기능·정책 수치) | [PRD](PRD.md) |
 | 구조, 모듈 경계, 설계 원칙 | [ARCHITECTURE](ARCHITECTURE.md) |
 | 왜 이렇게 정했는지, 대안은 | [`adr/`](adr/) (번호 순) |
