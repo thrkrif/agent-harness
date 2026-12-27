@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 0.6.1
+
+spring-next 스택을 설치한 직후 첫 PR 의 CI 가 통과할 수 없던 문제를 고친다. 실제 프로젝트에 적용하다 드러났다.
+
+- **아직 만들지 않은 영역의 job 은 건너뛴다** (`tools/ci-changes.sh`). 설치 PR 은 `.github/workflows/ci.yml` 을 바꾸므로 `backend`·`frontend` job 이 둘 다 도는데, 아직 `backend/` 의 Gradle 프로젝트나 `frontend/package.json` 이 없어 `working-directory` 가 없다는 오류와 `setup-node` 캐시 오류로 실패했다. 이제 `backend/build.gradle`(또는 `.kts`)이 없으면 backend 를, `frontend/package.json` 이 없으면 frontend 를 경로와 관계없이 끄고, 표준 오류로 알린다. `frontend/` 에 npm 없는 화면만 있는 경우(바닐라 시안)도 같다
+- `--root <디렉터리>` 옵션: 영역이 만들어졌는지 볼 저장소. 기본은 스크립트의 저장소이고, 테스트가 쓴다
+- `tools/tests/ci-changes.sh` 에 표지 없음·한쪽만 있음·`.kts`·폴더만 있음·알림 사례를 더한다
+- `docs/guides/stack-spring-next.md` 2장에 규칙을 적는다
+- 갱신하는 프로젝트(spring-next): `tools/ci-changes.sh`, `tools/tests/ci-changes.sh`, `docs/guides/stack-spring-next.md` 가 바뀐다. 이미 백엔드·프론트를 만든 프로젝트는 동작이 같다
+
 ## 0.6.0
 
 FR 추적(docs-check 6번)이 시작 절차의 순서와 맞지 않던 두 곳을 고친다. 실제 프로젝트에 적용하다 드러났다.
