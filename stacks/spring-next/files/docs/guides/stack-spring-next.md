@@ -22,7 +22,7 @@ covers:
 ## 2. CI job (하네스 구간 밖)
 
 - `migrations`: `bash tools/flyway-check.sh` (파일명 형식, 번호 중복·누락). 한계: 병합된 파일의 내용을 고쳤는지는 보지 않는다(운영 DB 에서는 Flyway 체크섬 검증이 막는다).
-- `changes`: `tools/ci-changes.sh` 가 바뀐 경로를 보고 `backend`·`frontend` job 을 돌릴지 정한다. `backend/**` 는 백엔드, `frontend/**` 는 프론트, `.github/workflows/**` 나 감지 스크립트가 바뀌면 둘 다. 문서만 바꾼 PR 은 둘 다 건너뛴다. develop·main 으로의 push(병합 직후)에서는 전부 실행한다.
+- `changes`: `tools/ci-changes.sh` 가 바뀐 경로를 보고 `backend`·`frontend` job 을 돌릴지 정한다. `backend/**` 는 백엔드, `frontend/**` 는 프론트, `.github/workflows/**` 나 감지 스크립트가 바뀌면 둘 다. 문서만 바꾼 PR 은 둘 다 건너뛴다. develop·main 으로의 push(병합 직후)에서는 전부 실행한다. **아직 만들지 않은 영역은 경로와 관계없이 건너뛴다**: `backend/build.gradle`(또는 `.kts`)이 없으면 backend, `frontend/package.json` 이 없으면 frontend. 스택을 설치한 직후나 화면을 npm 없이 둔 동안 빌드할 것이 없어 실패하지 않게 하기 위해서다. 건너뛸 때는 `changes` job 로그에 알림이 남는다. 표지 파일을 지운 PR 도 건너뛰므로, 로그의 알림이 의도한 것인지 확인한다.
 - `backend`: `test`(단위·슬라이스) → `integrationTest`(Testcontainers) → `build` 순서로 따로 실행해 어느 층이 실패했는지 바로 보이게 한다. `integrationTest` 태스크는 프로젝트의 `build.gradle` 이 정의해야 한다.
 - `frontend`: `npm ci` → `lint` → `test --if-present` → `build`.
 - 테스트: `bash tools/tests/flyway-check.sh`, `bash tools/tests/ci-changes.sh`.
