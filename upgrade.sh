@@ -159,14 +159,15 @@ if [ "$run_hooks" = 1 ] || [ "$run_policy" = 1 ]; then
       if [ -f "$CHK/tools/hooks-src/$f" ]; then cp "$CHK/tools/hooks-src/$f" "$HK/"; hf+=("$f"); fi
     done
     (cd "$HK" && for f in "${hf[@]}"; do printf '%s  %s\n' "$(h_sha < "$f")" "$f"; done > MANIFEST.sha256)
-    HOOKS_DIR="$HK" bash "$CHK/tools/hooks-src/tests/run.sh" > "$STAGE/hooks-test.log" 2>&1 \
+    h_run "훅 테스트 실행 중 (1분 남짓 걸림)" "$STAGE/hooks-test.log" \
+      env HOOKS_DIR="$HK" bash "$CHK/tools/hooks-src/tests/run.sh" \
       || h_die "갱신 결과로 훅 테스트가 실패함 (아무것도 바꾸지 않았다)" \
            "--keep·--take 를 섞어 가드 파일끼리 안 맞게 됐거나, 프로젝트가 고친 가드와 하네스 변경이 부딪친다" \
            "$(grep -E 'FAIL|결과' "$STAGE/hooks-test.log" | head -8 | tr '\n' ' ')"
     h_ok "훅 테스트 통과 (갱신 결과 기준)"
   fi
   if [ "$run_policy" = 1 ] && [ -f "$CHK/tools/tests/git-policy.sh" ]; then
-    bash "$CHK/tools/tests/git-policy.sh" > "$STAGE/policy-test.log" 2>&1 \
+    h_run "git 정책 테스트 실행 중" "$STAGE/policy-test.log" bash "$CHK/tools/tests/git-policy.sh" \
       || h_die "갱신 결과로 git 정책 테스트가 실패함 (아무것도 바꾸지 않았다)" "$(tail -5 "$STAGE/policy-test.log" | tr '\n' ' ')"
     h_ok "git 정책 테스트 통과 (갱신 결과 기준)"
   fi
