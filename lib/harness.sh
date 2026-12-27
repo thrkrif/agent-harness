@@ -9,6 +9,23 @@ h_die()  { printf '✖ %s\n' "$1" >&2; shift; for l in "$@"; do printf '  → %s
 h_ok()   { printf '  ✅ %s\n' "$*"; }
 h_note() { printf '  ↳ %s\n' "$*"; }
 
+# 오래 걸리는 명령을 돌린다. 출력은 로그 파일로 보내고 명령의 종료 코드를 돌려준다.
+# 터미널(stderr)이면 끝날 때까지 도는 표시와 지난 시간을 보여 준다. 터미널이 아니면(CI·에이전트) 아무것도 찍지 않는다.
+#   h_run <설명> <로그 파일> <명령...>
+h_run() {
+  local label="$1" log="$2"; shift 2
+  if [ ! -t 2 ]; then "$@" > "$log" 2>&1; return; fi
+  local frames=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏) i=0 start=$SECONDS rc=0 pid
+  "$@" > "$log" 2>&1 & pid=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    printf '\r  %s %s  %ds' "${frames[i % 10]}" "$label" $((SECONDS - start)) >&2
+    i=$((i + 1)); sleep 0.1
+  done
+  wait "$pid" || rc=$?
+  printf '\r\033[K' >&2
+  return "$rc"
+}
+
 # 스택 이름 확인. none 은 스택 없음.
 h_check_stack() {
   [ "$1" = none ] && return 0
