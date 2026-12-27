@@ -11,10 +11,37 @@ AI 에이전트(Claude Code, Codex 등)와 사람이 **같은 규칙으로** 일
 | ② 로컬 git 훅 | `.githooks/`, `tools/git-policy.sh` | 커밋 메시지·브랜치 이름·main 직접 push·시크릿 파일명 |
 | ③ CI | `.github/workflows/ci.yml` 하네스 구간 | 위 규칙을 서버에서 다시 검사. 서버 규칙(Ruleset)의 필수 검사 `CI 통과` |
 | 문서 | `docs/README.md`·`docs/PLAN.md` 하네스 구간, `tools/docs-check.sh`, 문서 뼈대 | 문서 계층·머리말(`based_on`·`covers`)·FR 추적·PLAN 진행 규칙과 그 검사 |
+| 시작 절차 | `docs/guides/workflow.md` | 새 프로젝트 감지와 시작 인터뷰 제안, 인터뷰 → PRD → 구조 → 명세 → PLAN → 구현. 단계마다 만드는 것과 다음 단계로 넘어가는 조건, 인터뷰 질문 목록 |
 
 자세한 동작은 [`files/docs/guides/agent-hooks.md`](files/docs/guides/agent-hooks.md).
 
+## oh-my-claudecode(OMC) 플러그인 권장
+
+**지금 하네스의 시작 절차가 OMC 의 스킬을 쓰는 구조라서** Claude Code 에 OMC 플러그인을 설치하길 권장한다. `/deep-interview`·`/ralplan` 은 Claude Code 기본 기능이 아니라 OMC 의 스킬이다.
+
+| OMC 스킬 | 쓰는 단계 (`docs/guides/workflow.md`) |
+|---|---|
+| `/deep-interview` | 0. 인터뷰: 처음 설명을 질문으로 구체화해 PRD 의 칸을 채운다 |
+| `/ralplan` | 4. 계획: PLAN 을 쓰고 다른 에이전트의 검토를 거쳐 확정한다 |
+
+- OMC 가 없어도 절차는 끊기지 않는다. `workflow.md` 4장에 단계마다 OMC 없이 하는 방법(대화로 질문, 다른 에이전트에게 검토)이 있다. `AGENTS.md` 만 읽는 Codex 도 이 방법을 따른다.
+- 훅·CI·문서 검사는 OMC 와 관계없이 동작한다. OMC 에 기대는 곳은 위 두 단계뿐이다.
+- 나중에 OMC 스킬을 직접 만든 스킬로 바꾸려면 `workflow.md` 2장 표의 도구 열만 바꾸면 된다.
+
+## 쓸 버전 고르기 (릴리스 태그)
+
+`install.sh`·`upgrade.sh`·`status.sh` 는 git 에서 받아 오지 않고 **이 폴더에 체크아웃된 파일을 그대로 쓴다.** 버전도 이 폴더의 `VERSION` 에서 읽는다. 이 저장소의 기본 브랜치는 `develop` 이라, clone 하거나 develop 에 머문 채 실행하면 아직 릴리스하지 않은 변경이 프로젝트에 들어간다. 설치·갱신 전에 릴리스 태그(`v<버전>`, `main` 에 올린 것)로 체크아웃한다.
+
+```bash
+git -C ../agent-harness fetch --tags
+git -C ../agent-harness tag --sort=-v:refname | head -1     # 가장 최근 릴리스
+git -C ../agent-harness switch --detach v0.4.0              # 그 태그로 (작업 트리가 깨끗해야 한다)
+# 설치·갱신을 마친 뒤 하네스를 고치려면 다시 develop 으로: git -C ../agent-harness switch develop
+```
+
 ## 새 프로젝트에 설치
+
+먼저 위 "쓸 버전 고르기"대로 릴리스 태그로 체크아웃한다.
 
 ```bash
 git init -b develop my-project
@@ -51,6 +78,8 @@ bash install.sh my-project --stack spring-next   # 스택이 없으면 --stack �
 ## 프로젝트에서 고쳐 쓰기와 갱신
 
 하네스는 **프로젝트가 고쳐 써도 되는 템플릿**이다. 프로젝트에서 고친 것이 다른 프로젝트에도 좋으면 이 저장소에 올리고, 아니면 그 프로젝트에만 둔다. 갱신(upgrade)은 하고 싶을 때만 하며, 해도 프로젝트가 고친 내용을 지우지 않는다.
+
+갱신도 먼저 릴리스 태그로 체크아웃한다(위 "쓸 버전 고르기").
 
 ```bash
 bash ../agent-harness/status.sh my-project          # 버전 차이와 파일별 상태 (아무것도 바꾸지 않음). --diff 로 차이까지

@@ -77,6 +77,8 @@ check "실행 권한: .githooks" test -x "$A/.githooks/pre-commit"
 for f in AGENTS.md .gitignore .github/workflows/ci.yml docs/README.md docs/PLAN.md; do check "구간이 공통과 같음: $f" same_block "$H/files/$f" "$A/$f"; done
 check "설치본에 프로젝트 이름 없음" no_project_names "$A"
 check "docs-check 통과" bash "$A/tools/docs-check.sh"
+check "시작 감지: 설치본 PRD 제목에 자리표시가 있음" has_line "$A/docs/PRD.md" "# PRD — <프로젝트 이름>"
+check "시작 감지: AGENTS.md 규칙이 같은 자리표시를 가리킴" has_line "$A/AGENTS.md" "\`docs/PRD.md\` 제목에 \`<프로젝트 이름>\` 이 남아 있으면"
 check "docs-check 자체 테스트" bash "$A/tools/tests/docs-check.sh"
 check "git-policy 테스트" bash "$A/tools/tests/git-policy.sh"
 check "훅 자체 테스트" hooks_selftest "$A"
