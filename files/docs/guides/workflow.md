@@ -31,7 +31,7 @@ status: confirmed
 | 1. PRD | [PRD](../PRD.md) | — | 사람이 읽고 `status: confirmed` 로 바꿈 |
 | 2. 구조 | [ARCHITECTURE](../ARCHITECTURE.md), [ADR-0001](../adr/0001-tech-stack.md)(스택) 등 ADR | — | 사람이 ADR-0001 과 ARCHITECTURE 를 `confirmed` 로 바꿈 |
 | 3. 명세 | [DATA-MODEL](../DATA-MODEL.md), [API](../API.md) | — | `bash tools/docs-check.sh` 통과 (API 요구사항 열이 PRD FR 을 가리킴) |
-| 4. 계획 | [PLAN](../PLAN.md) 3~7장 | `/ralplan` | `docs-check` 통과 (FR 마다 작업이 있음), 사람이 M1 범위를 승인 |
+| 4. 계획 | [PLAN](../PLAN.md) 제목과 3~7장 | `/ralplan` | `docs-check` 통과 (FR 마다 작업이 있음), 사람이 M1 범위를 승인. 제목의 `<프로젝트 이름>` 을 바꿔야 PLAN 쪽 검사가 시작된다 |
 | 5. 구현 | 코드 | — | [AGENTS.md](../../AGENTS.md) 4장 연속 진행으로 넘어간다 |
 
 - **OMC**: `/deep-interview`·`/ralplan` 은 Claude Code 기본 기능이 아니라 oh-my-claudecode(OMC) 플러그인의 스킬이다. OMC 가 없는 환경(Codex 등, OMC 를 설치하지 않은 Claude Code)은 4장의 방법으로 같은 일을 한다.
@@ -48,7 +48,7 @@ status: confirmed
 | 1. 서비스 개요 | 누구의 어떤 문제를, 무엇으로 푸는가. 기존 방법은 무엇이 부족한가 |
 | 2. 용어 | 서비스 안에서 특별한 뜻으로 쓰는 말 |
 | 3. 사용자 역할 | 어떤 역할이 있고 각자 무엇을 할 수 있는가 (비회원·관리자 포함) |
-| 4. 기능 명세 | 기능 목록. 기능마다 화면이 있는가(`BE + FE`) 서버만인가(`BE`) |
+| 4. 기능 명세 | 기능 목록. 기능마다 서버와 화면이 다 있는가(`BE + FE`), 서버만인가(`BE`), 화면만인가(`FE`) |
 | 5. 화면 목록 | 화면마다 담는 내용 |
 | 6. 핵심 흐름 | 첫 사용자가 가입부터 핵심 가치를 얻기까지의 순서 |
 | 7. 범위 밖 | 첫 버전에서 일부러 하지 않는 것 |

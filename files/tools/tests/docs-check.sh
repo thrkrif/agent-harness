@@ -203,7 +203,7 @@ d="$(fresh)"; frset "$d" "$API_OK" "$PLAN_OK
 expect 1 "PLAN 이 PRD 에 없는 FR 을 적음" --root "$d"
 d="$(fresh)"; frset "$d" "$API_OK" "$PLAN_OK"
 python3 - "$d/docs/PRD.md" <<'PY'
-import sys;p=sys.argv[1];s=open(p).read();s=s.replace('| FR-0603 |','| FR-0103 | 중복 | BE | - |\n| FR-14 | 형식 틀림 | BE | - |\n| FR-0701 | 없는 화면 | BE + FE | SCR-14 공개 프로필 |\n| FR-0702 | 이름 다름 | BE + FE | SCR-10 마이 |\n| FR-0801 | 구현 틀림 | FE | - |\n| FR-0802 | BE 인데 화면 | BE | SCR-10 마이페이지 |\n| FR-0803 | 화면 없는 FE | BE + FE | - |\n| FR-0603 |',1);open(p,'w').write(s)
+import sys;p=sys.argv[1];s=open(p).read();s=s.replace('| FR-0603 |','| FR-0103 | 중복 | BE | - |\n| FR-14 | 형식 틀림 | BE | - |\n| FR-0701 | 없는 화면 | BE + FE | SCR-14 공개 프로필 |\n| FR-0702 | 이름 다름 | BE + FE | SCR-10 마이 |\n| FR-0801 | 구현 틀림 | 서버 | - |\n| FR-0804 | 화면 없는 FE | FE | - |\n| FR-0802 | BE 인데 화면 | BE | SCR-10 마이페이지 |\n| FR-0803 | 화면 없는 FE | BE + FE | - |\n| FR-0603 |',1);open(p,'w').write(s)
 PY
 expect 1 "PRD FR 표 오류" --root "$d"
 expect_msg "중복 메시지" "FR ID 가 겹침: FR-0103" --root "$d"
@@ -213,6 +213,18 @@ expect_msg "화면 이름 다름 메시지" "FR-0702 의 화면 이름이 5장" 
 expect_msg "구현 값 메시지" "FR-0801 의 구현 칸은" --root "$d"
 expect_msg "BE 인데 화면 메시지" "FR-0802 는 구현이 BE 라" --root "$d"
 expect_msg "BE + FE 인데 화면 없음 메시지" "FR-0803 는 구현이 BE + FE 인데 화면이 없음" --root "$d"
+expect_msg "FE 인데 화면 없음 메시지" "FR-0804 는 구현이 FE 인데 화면이 없음" --root "$d"
+# 구현이 FE(서버 없이 화면만): [FE] 작업만 있으면 되고 [BE] 작업은 요구하지 않는다
+FE_ONLY='s/| FR-0603 |/| FR-0901 | 소리 설정 | FE | SCR-10 마이페이지 |\n| FR-0603 |/'
+d="$(fresh)"; frset "$d" "$API_OK" "$PLAN_OK
+- [ ] T-080 [FE] 소리 설정
+  - FR: FR-0901"; sed -i.bak "$FE_ONLY" "$d/docs/PRD.md"; rm "$d/docs/PRD.md.bak"
+expect 0 "구현이 FE 면 [FE] 작업만으로 통과" --root "$d"
+expect_out_early() { local out; out="$(bash "$CHECK" "$@" 2>/dev/null)"; printf '%s' "$out" | grep -qF -- '| FR-0901 | 소리 설정 | FE | SCR-10 마이페이지 | - | - | T-080(열림) |' && ok || bad "FE 의 추적표 줄 (BE 가 -)"; }
+expect_out_early --root "$d" --matrix
+d="$(fresh)"; frset "$d" "$API_OK" "$PLAN_OK"; sed -i.bak "$FE_ONLY" "$d/docs/PRD.md"; rm "$d/docs/PRD.md.bak"
+expect 1 "구현이 FE 인데 [FE] 작업 없음" --root "$d"
+expect_msg "FE 만인데 FE 없음 메시지" "FR-0901 는 구현이 FE 인데 맡은 \[FE\] 작업이 PLAN 에 없음" --root "$d"
 d="$(fresh)"; frset "$d" "$API_OK" "$PLAN_OK"
 printf -- '---\nstatus: draft\n---\n\n# DESIGN\n\n| ID | 화면 | 주소 | 비고 |\n|---|---|---|---|\n| SCR-02 | 온보딩 | `/onboarding` | |\n| SCR-10 | 마이 | `/me` | |\n| SCR-77 | 없는 화면 | `/x` | |\n' > "$d/docs/DESIGN.md"
 expect 1 "DESIGN 화면 표 오류" --root "$d"
@@ -224,6 +236,15 @@ printf -- '---\nstatus: confirmed\nversion: "0.3"\n---\n\n# PRD\n' > "$d/docs/PR
 expect 1 "API 가 있는데 PRD 에 FR 표가 없음" --root "$d"; expect_msg "FR 표 없음 메시지" "FR 표" --root "$d"
 d="$(fresh)"; frset "$d" "$API_OK" ""
 expect 0 "PLAN 이 없으면 작업 커버리지는 건너뜀" --root "$d"
+# 설치 직후의 PLAN 틀(제목에 <프로젝트 이름>)은 아직 쓰지 않은 것이다. PRD 만 쓴 PR 이 막히면 안 된다
+d="$(fresh)"; frset "$d" "$API_OK" '- [ ] T-002 [BE] <첫 기능>
+  - FR: FR-0101'; sed -i.bak 's/^# PLAN$/# PLAN — <프로젝트 이름> 구현 계획/' "$d/docs/PLAN.md"; rm "$d/docs/PLAN.md.bak"
+expect 0 "PLAN 이 틀 그대로면 작업 커버리지는 건너뜀" --root "$d"
+sed -i.bak 's/^# PLAN — <프로젝트 이름> 구현 계획$/# PLAN — 실제 구현 계획/' "$d/docs/PLAN.md"; rm "$d/docs/PLAN.md.bak"
+expect 1 "PLAN 제목을 바꾸면 다시 검사" --root "$d"
+d="$(fresh)"; frset "$d" "$API_OK" "$PLAN_OK"; sed -i.bak 's/^# PLAN$/# PLAN — <프로젝트 이름> 구현 계획/' "$d/docs/PLAN.md"; rm "$d/docs/PLAN.md.bak"
+sed -i.bak 's/| FR-0603 |/| FR-0603 | 형식은 그대로 본다 | 서버 | - |\n| FR-0604 |/' "$d/docs/PRD.md"; rm "$d/docs/PRD.md.bak"
+expect 1 "PLAN 이 틀이어도 PRD FR 표 검사는 한다" --root "$d"
 d="$(fresh)"; expect 0 "API·PLAN 이 없으면 건너뜀" --root "$d"
 
 echo "== ⑨ PLAN 보관 (완료 작업의 상세는 docs/plan-archive/)"
