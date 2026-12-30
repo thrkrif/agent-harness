@@ -30,14 +30,16 @@ AI 에이전트(Claude Code, Codex 등)와 사람이 **같은 규칙으로** 일
 
 ## 쓸 버전 고르기 (릴리스 태그)
 
-`install.sh`·`upgrade.sh`·`status.sh` 는 git 에서 받아 오지 않고 **이 폴더에 체크아웃된 파일을 그대로 쓴다.** 버전도 이 폴더의 `VERSION` 에서 읽는다. 이 저장소의 기본 브랜치는 `develop` 이라, clone 하거나 develop 에 머문 채 실행하면 아직 릴리스하지 않은 변경이 프로젝트에 들어간다. 설치·갱신 전에 릴리스 태그(`v<버전>`, `main` 에 올린 것)로 체크아웃한다.
+`install.sh`·`upgrade.sh`·`status.sh` 는 git 에서 받아 오지 않고 **이 폴더에 체크아웃된 파일을 그대로 쓴다.** 그래서 `install.sh`·`upgrade.sh` 는 이 폴더가 릴리스 태그(`v<VERSION>`, `main` 에 올린 것)에 그대로 있을 때만 돈다. 이 저장소의 기본 브랜치는 `develop` 이라, clone 한 그대로나 파일을 고친 채로 실행하면 멈추고 옮기는 명령을 알려 준다.
 
 ```bash
 git -C ../agent-harness fetch --tags
 git -C ../agent-harness tag --sort=-v:refname | head -1     # 가장 최근 릴리스
-git -C ../agent-harness switch --detach v0.4.0              # 그 태그로 (작업 트리가 깨끗해야 한다)
+git -C ../agent-harness switch --detach v0.7.0              # 그 태그로 (작업 트리가 깨끗해야 한다)
 # 설치·갱신을 마친 뒤 하네스를 고치려면 다시 develop 으로: git -C ../agent-harness switch develop
 ```
+
+하네스 자체를 시험할 때만 `--dev` 로 이 확인을 건너뛴다. 그렇게 넣은 프로젝트는 `.harness-version` 에 `build=dev <커밋>` 이 남고 `status.sh` 가 알린다. 릴리스로 다시 upgrade 하면 사라진다.
 
 ## 새 프로젝트에 설치
 
