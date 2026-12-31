@@ -71,6 +71,7 @@ merge_settings() { # $1=출력 파일
     | .permissions.deny = (((.permissions.deny // []) + $t.permissions.deny) | unique)
     | .hooks.PreToolUse = ((((.hooks.PreToolUse // []) | map(select((tojson | contains("run-guard.sh") or contains("/hooks/guard-")) | not))) + $t.hooks.PreToolUse))
     | if $t.sandbox then .sandbox = ((.sandbox // {}) * $t.sandbox) else . end
+    | if $t.attribution then .attribution = ((.attribution // {}) * $t.attribution) else . end
   ' > "$1" && jq -e . "$1" >/dev/null 2>&1
 }
 
