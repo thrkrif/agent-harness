@@ -3,6 +3,7 @@
 #
 #   bash upgrade.sh <대상 저장소> [--keep <경로>]... [--take <경로>]...
 #   bash upgrade.sh --adopt --stack <이름> <대상 저장소>   .harness-version 이 없는 기존 프로젝트를 처음 연결
+#   --dev  하네스 폴더가 릴리스 태그가 아니어도 실행한다 (하네스 자체 시험용. .harness-version 에 build=dev 를 남긴다)
 #
 # 프로젝트는 하네스 파일을 고쳐 써도 된다. upgrade 는 파일마다 기록(.harness-version)과 비교해
 #   하네스만 바뀜 → 받는다            프로젝트만 고침 → 그대로 둔다
@@ -13,6 +14,7 @@
 #   seed 파일은 없을 때만 만들고, removed 파일은 지우지 않고 알린다.
 #
 # 안전 장치
+#   · 하네스 폴더가 릴리스 태그(v<VERSION>)에 그대로 있어야 한다(lib/harness.sh 의 h_require_release).
 #   · 대상의 작업 트리가 깨끗해야 한다(바뀐 내용을 git diff 로 확인하기 위해).
 #   · 모든 파일을 임시 폴더에서 만들고, 갱신 결과로 훅·git 정책 테스트를 돌린 뒤 반영한다.
 #     하나라도 실패하면 아무것도 바꾸지 않는다(--keep·--take 를 섞어 가드 파일이 서로 안 맞게 되는 경우를 막는다).
@@ -21,21 +23,23 @@
 set -euo pipefail
 . "$(cd "$(dirname "$0")" && pwd)/lib/harness.sh"
 
-TARGET=""; STACK=""; ADOPT=0; KEEP=" "; TAKE=" "
+TARGET=""; STACK=""; ADOPT=0; DEV=0; KEEP=" "; TAKE=" "
 while [ $# -gt 0 ]; do
   case "$1" in
     --adopt) ADOPT=1; shift ;;
+    --dev) DEV=1; shift ;;
     --stack) STACK="${2:-}"; shift 2 ;;
     --stack=*) STACK="${1#--stack=}"; shift ;;
     --keep) [ -n "${2:-}" ] || h_die "--keep 에 경로가 필요함"; KEEP="$KEEP$2 "; shift 2 ;;
     --take) [ -n "${2:-}" ] || h_die "--take 에 경로가 필요함"; TAKE="$TAKE$2 "; shift 2 ;;
-    -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,23p' "$0"; exit 0 ;;
     -*) h_die "모르는 옵션: $1" ;;
     *) [ -z "$TARGET" ] || h_die "대상은 하나만 줄 수 있음"; TARGET="$1"; shift ;;
   esac
 done
 [ -n "$TARGET" ] || h_die "대상 저장소를 주세요" "bash upgrade.sh <대상 저장소>"
 T="$(h_target_root "$TARGET")"
+h_require_release "$DEV"
 in_list() { case "$1" in *" $2 "*) return 0 ;; esac; return 1; }
 
 # 1. 버전과 스택

@@ -34,6 +34,8 @@ if [ "$FROM" = "$H_VERSION" ]; then echo "  버전: $FROM (이 하네스와 같�
 elif h_version_lt "$FROM" "$H_VERSION"; then echo "  버전: $FROM → 하네스 $H_VERSION (새 버전 있음)"
 else echo "  버전: $FROM (이 하네스 $H_VERSION 보다 새것. 하네스 저장소를 최신으로 받으세요)"; fi
 echo "  스택: $STACK"
+b="$(h_read_version_field "$T" build)"
+[ -n "$b" ] && echo "  ⚠️  개발판으로 넣음: build=$b (릴리스 태그가 아닌 하네스. 릴리스로 upgrade 하면 사라진다)"
 [ "$(h_read_version_field "$T" upgrade)" = off ] && echo "  갱신 잠금: upgrade=off (upgrade.sh 가 거부한다)"
 
 show_diff() { # $1=모드 $2=경로

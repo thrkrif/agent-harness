@@ -20,10 +20,10 @@ newrepo() {
   printf '%s' "$d"
 }
 commit_all() { git -C "$1" add -A && git -C "$1" commit -qm "chore: test" --no-verify; }
-inst() { "$BASH_BIN" "$H/install.sh" "$@"; }
-upg()  { "$BASH_BIN" "$H/upgrade.sh" "$@" < /dev/null; }
+inst() { "$BASH_BIN" "$H/install.sh" --dev "$@"; }
+upg()  { "$BASH_BIN" "$H/upgrade.sh" --dev "$@" < /dev/null; }
 # 보안 파일이 바뀌면 upgrade 는 터미널에서 답을 받는다. 가짜 터미널로 답을 넣는다: upg_tty <답> <인자...>
-upg_tty() { local a="$1"; shift; python3 -I "$H/tests/fake_tty.py" "$a" "$BASH_BIN" "$H/upgrade.sh" "$@"; }
+upg_tty() { local a="$1"; shift; python3 -I "$H/tests/fake_tty.py" "$a" "$BASH_BIN" "$H/upgrade.sh" --dev "$@"; }
 same_block() { diff <(h_block_extract "$1") <(h_block_extract "$2"); }
 clean_tree() { [ -z "$(git -C "$1" status --porcelain)" ]; }
 no_project_names() { ! grep -rqiE 'every-?study|모두의 스터디|everystudy' --exclude-dir=.git "$1"; }
@@ -112,8 +112,8 @@ check_not "하위 디렉터리를 대상으로 주면 거부" inst "$A/docs"
 # 하네스 변경을 흉내 내려고 하네스 사본(HX)을 만들어 고친다
 HX="$T0/hx"; mkdir -p "$HX"; (cd "$H" && tar --exclude=.git -cf - .) | (cd "$HX" && tar -xf -)
 hx_bump() { perl -pi -e 's/^(\d+)\.(\d+)\.(\d+)$/"$1.$2.".($3+1)/e' "$HX/VERSION"; }
-upx()     { "$BASH_BIN" "$HX/upgrade.sh" "$@" < /dev/null; }
-upx_tty() { local a="$1"; shift; python3 -I "$H/tests/fake_tty.py" "$a" "$BASH_BIN" "$HX/upgrade.sh" "$@"; }
+upx()     { "$BASH_BIN" "$HX/upgrade.sh" --dev "$@" < /dev/null; }
+upx_tty() { local a="$1"; shift; python3 -I "$H/tests/fake_tty.py" "$a" "$BASH_BIN" "$HX/upgrade.sh" --dev "$@"; }
 stx()     { "$BASH_BIN" "$HX/status.sh" "$@"; }
 out_has() { local pat="$1"; shift; "$@" > "$T0/o2" 2>&1 || true; grep -qF -- "$pat" "$T0/o2"; }
 rc_is()   { local want="$1"; shift; "$@" >/dev/null 2>&1; [ $? -eq "$want" ]; }
@@ -238,6 +238,39 @@ check "연결 후 구간 갱신" same_block "$H/files/AGENTS.md" "$D/AGENTS.md"
 check "연결 후 파일 기록" grep -qE '^file [0-9a-f]{64} AGENTS.md$' "$D/.harness-version"
 commit_all "$D"
 check "연결 직후 status 는 모두 같음" out_has "모든 파일이 하네스와 같음" "$BASH_BIN" "$H/status.sh" "$D"
+
+echo "== 8. 릴리스 태그 확인 (--dev 가 아니면 하네스 폴더가 v<VERSION> 태그에 그대로 있어야 함)"
+# 하네스 사본을 git 저장소로 만들어 태그 상황을 흉내 낸다
+HR="$T0/hr"; mkdir -p "$HR"; (cd "$H" && tar --exclude=.git -cf - .) | (cd "$HR" && tar -xf -)
+git -C "$HR" init -q; git -C "$HR" config user.email test@example.com; git -C "$HR" config user.name test; git -C "$HR" config commit.gpgsign false
+git -C "$HR" add -A; git -C "$HR" commit -qm "chore: release" --no-verify
+RV="v$(cat "$HR/VERSION")"
+ir() { "$BASH_BIN" "$HR/install.sh" "$@"; }
+ur() { "$BASH_BIN" "$HR/upgrade.sh" "$@" < /dev/null; }
+R1="$(newrepo rel1)"
+check_not "태그가 없으면 install 거부" ir "$R1"
+check "거부 메시지에 옮기는 방법" out_has "릴리스 태그 $RV 에 있지 않음" ir "$R1"
+check "거부하면 아무것도 만들지 않음" bash -c '[ ! -e "$1/.harness-version" ]' _ "$R1"
+git -C "$HR" tag -a "$RV" -m "${RV#v}"
+echo x > "$HR/stray.txt"
+check_not "태그에 있어도 작업 트리가 더러우면 거부" ir "$R1"
+rm "$HR/stray.txt"
+check "태그에 그대로 있으면 install 성공" ir "$R1"
+check "릴리스로 넣으면 build 줄이 없음" not_has "$R1/.harness-version" '^build='
+commit_all "$R1"
+check "릴리스로 upgrade 성공" ur "$R1"
+check_not "git 저장소가 아닌 하네스는 거부" "$BASH_BIN" "$HX/install.sh" "$(newrepo rel2)"
+R3="$(newrepo rel3)"
+git -C "$HR" commit -q --allow-empty -m "chore: 태그 뒤 커밋" --no-verify
+check "--dev 면 태그 없이도 install" ir --dev "$R3"
+git -C "$HR" switch -q --detach "$RV"
+check "--dev 로 넣으면 build=dev 기록" grep -qE '^build=dev ' "$R3/.harness-version"
+commit_all "$R3"
+check "status 가 개발판을 알림" out_has "개발판으로 넣음" "$BASH_BIN" "$HR/status.sh" "$R3"
+check "릴리스로 upgrade 하면 build 줄이 사라짐" ur "$R3"
+check "build 줄 없음" not_has "$R3/.harness-version" '^build='
+git -C "$HR" tag v99.0.0 HEAD@{1}
+check "더 새 릴리스가 있으면 알림" out_has "더 새 릴리스가 있음: v99.0.0" ir "$(newrepo rel4)"
 
 echo "== 결과: pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

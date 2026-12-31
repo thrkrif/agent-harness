@@ -1,23 +1,25 @@
 #!/usr/bin/env bash
 # 새 프로젝트에 하네스를 설치한다. 사람이 실행한다(에이전트에게 맡기지 않는다).
 #
-#   bash install.sh <대상 저장소> [--stack <이름>]
+#   bash install.sh <대상 저장소> [--stack <이름>] [--dev]
 #
 #   대상: git 저장소의 최상위 디렉터리. 하네스 파일이 하나도 없어야 한다
 #         (이미 규칙 파일이 있는 프로젝트는 upgrade.sh --adopt 를 쓴다).
 #   스택: none(기본) 또는 stacks/ 아래 이름. 스택은 CI job·검사 도구·설정 템플릿을 더한다.
+#   하네스 폴더가 릴리스 태그(v<VERSION>)에 그대로 있어야 한다. --dev 는 이 확인을 건너뛴다(하네스 자체 시험용).
 #
 # 하는 일: manifest 의 파일을 임시 폴더에 만들고 검증한 뒤 대상에 복사하고, .harness-version 을 남긴다.
 # 하지 않는 일: 커밋, 훅 설치(.claude/), GitHub 설정. 마지막에 사람이 할 일을 출력한다.
 set -euo pipefail
 . "$(cd "$(dirname "$0")" && pwd)/lib/harness.sh"
 
-TARGET=""; STACK=none
+TARGET=""; STACK=none; DEV=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --stack) STACK="${2:-}"; shift 2 ;;
     --stack=*) STACK="${1#--stack=}"; shift ;;
-    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
+    --dev) DEV=1; shift ;;
+    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
     -*) h_die "모르는 옵션: $1" ;;
     *) [ -z "$TARGET" ] || h_die "대상은 하나만 줄 수 있음"; TARGET="$1"; shift ;;
   esac
@@ -25,6 +27,7 @@ done
 [ -n "$TARGET" ] || h_die "대상 저장소를 주세요" "bash install.sh <대상 저장소> [--stack <이름>]"
 h_check_stack "$STACK"
 T="$(h_target_root "$TARGET")"
+h_require_release "$DEV"
 [ -e "$T/.harness-version" ] && h_die "이미 하네스가 설치됨: $T/.harness-version" "갱신은 bash upgrade.sh $T"
 
 ENTRIES="$(h_entries "$STACK")"

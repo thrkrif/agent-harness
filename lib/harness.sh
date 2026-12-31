@@ -172,11 +172,48 @@ version=$H_VERSION
 stack=$2
 source=$H_SOURCE
 EOF
+    if [ -n "$H_BUILD" ]; then
+      echo "# 릴리스 태그가 아닌 하네스(--dev)로 넣었다. 릴리스로 다시 upgrade 하면 이 줄이 사라진다."
+      echo "build=$H_BUILD"
+    fi
     if [ -n "${3:-}" ] && [ -s "$3" ]; then
       echo "# 파일 기록 (file: 하네스가 마지막으로 넣은 내용, keep: 프로젝트 것을 유지하기로 한 파일)"
       cat "$3"
     fi
   } > "$1/.harness-version"
+}
+
+# 하네스 폴더가 릴리스 태그(v<VERSION>)에 그대로 있는지 확인한다. install·upgrade 가 맨 앞에서 부른다.
+# 스크립트는 이 폴더의 파일을 그대로 복사하므로, develop 이나 고친 파일로 돌면 릴리스하지 않은 변경이 프로젝트에 들어간다.
+# 보안 파일 확인("하네스 PR 에서 검토한 변경인가")도 릴리스로 돈다는 전제에 선다.
+#   h_require_release <dev>   dev=1(--dev) 이면 확인을 건너뛰고 H_BUILD 에 "dev <커밋>" 을 남긴다 (.harness-version 의 build 줄)
+H_BUILD=""
+h_require_release() {
+  local want="v$H_VERSION" here latest
+  if [ "${1:-0}" = 1 ]; then
+    H_BUILD="dev $(git -C "$H_ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)"
+    printf '  ⚠️  개발판으로 실행 (--dev): 릴리스 태그 확인을 건너뜀 (%s)\n' "$H_BUILD" >&2
+    return 0
+  fi
+  git -C "$H_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
+    || h_die "하네스 폴더가 git 저장소가 아니라 릴리스인지 확인할 수 없음: $H_ROOT" \
+             "git clone $H_SOURCE 로 받은 뒤 릴리스 태그로 체크아웃하세요 (README \"쓸 버전 고르기\")"
+  latest="$(git -C "$H_ROOT" tag -l 'v[0-9]*' --sort=-v:refname | head -n1)"
+  if ! git -C "$H_ROOT" tag --points-at HEAD | grep -qxF -- "$want"; then
+    here="$(git -C "$H_ROOT" symbolic-ref --short -q HEAD || echo "브랜치 없음")"; here="$here $(git -C "$H_ROOT" rev-parse --short HEAD)"
+    h_die "하네스 폴더가 릴리스 태그 $want 에 있지 않음 (지금: $here)" \
+      "develop 이나 고친 파일로 돌리면 릴리스하지 않은 변경이 프로젝트에 들어간다" \
+      "git -C $H_ROOT fetch --tags" \
+      "git -C $H_ROOT switch --detach ${latest:-v<버전>}   (가장 최근 릴리스${latest:+: $latest})" \
+      "하네스 자체를 시험하는 중이면 --dev"
+  fi
+  [ -z "$(git -C "$H_ROOT" status --porcelain)" ] \
+    || h_die "하네스 폴더에 커밋하지 않은 변경이 있음: 릴리스 $want 와 내용이 다르다" \
+             "git -C $H_ROOT status 로 확인하고 되돌리세요" "하네스 자체를 시험하는 중이면 --dev"
+  if [ -n "$latest" ] && h_version_lt "$H_VERSION" "${latest#v}"; then
+    h_note "더 새 릴리스가 있음: $latest (지금 $want). 받으려면 git -C $H_ROOT switch --detach $latest"
+  fi
+  return 0
 }
 
 h_read_version_field() { # $1=대상 $2=필드
