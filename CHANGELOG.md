@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 0.7.2
+
+0.7.1 에서 넣은 `attribution` 의 `sessionUrl` 을 `false` 로 바꾼다. 프로젝트 설정이 전역 설정보다 우선하므로, 0.7.1 을 받은 프로젝트는 사람이 전역에서 끈 세션 링크가 커밋·PR 에 다시 붙었다.
+
+- `tools/hooks-src/settings.template.json`(공통·spring-next): `"sessionUrl": false`. 이제 커밋·PR 에 공동 작업자 줄·생성 문구·세션 링크가 모두 붙지 않는다
+- 갱신하는 프로젝트: 보안 파일이 바뀌어 upgrade 가 y 를 묻는다. 받은 뒤 `bash tools/hooks-ctl.sh install` 로 `.claude/settings.json` 을 다시 만들어 함께 커밋한다 (0.7.1 의 `true` 를 덮어쓴다)
+
 ## 0.7.1
 
 설치한 프로젝트에서 Claude Code 가 커밋·PR 에 Claude 공동 작업자 줄과 "Generated with Claude Code" 문구를 붙이지 않게 한다.
