@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 0.7.1
+
+설치한 프로젝트에서 Claude Code 가 커밋·PR 에 Claude 공동 작업자 줄과 "Generated with Claude Code" 문구를 붙이지 않게 한다.
+
+- `tools/hooks-src/settings.template.json`(공통·spring-next): `attribution` 을 더한다. `commit`·`pr` 은 빈 문자열(붙이지 않음), `sessionUrl` 은 `true`(세션 링크는 남김). 프로젝트 설정이라 사람마다의 전역 설정보다 우선한다
+- `tools/hooks-ctl.sh install`: 템플릿의 `attribution` 을 `.claude/settings.json` 에 합친다. 지금까지는 `permissions.deny`·`hooks`·`sandbox` 만 합쳐서 템플릿에 새 키를 넣어도 설치본에 들어가지 않았다. 다른 키(`model` 등)는 그대로 둔다
+- 갱신하는 프로젝트: 보안 파일(`settings.template.json`·`hooks-ctl.sh`)이 바뀌어 upgrade 가 diff 를 보여 주고 y 를 묻는다. 받은 뒤 `bash tools/hooks-ctl.sh install` 로 `.claude/settings.json` 을 다시 만들어 함께 커밋한다
+
 ## 0.7.0
 
 `install.sh`·`upgrade.sh` 가 하네스 폴더가 릴리스 태그에 있을 때만 돌게 한다. 스크립트는 이 폴더에 체크아웃된 파일을 그대로 복사하므로, clone 한 그대로(develop)나 파일을 고친 채로 실행하면 릴리스하지 않은 변경이 프로젝트에 조용히 들어갔다. README 의 "태그로 체크아웃하라" 는 안내를 사람이 기억하는 데 기대고 있었다.
