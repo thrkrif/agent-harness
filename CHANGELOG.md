@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## 0.8.0
+
+프로젝트 갱신을 한 줄로 한다. 지금까지는 하네스 폴더 태그 옮기기·브랜치·upgrade·훅 설치·커밋·push·PR 을 사람이 차례로 입력해야 했고, 훅 설치나 커밋 본문의 `Docs-Unchanged` 줄을 빠뜨리면 CI 에서 걸렸다.
+
+- `update.sh <대상>`: 하네스 폴더를 가장 최근 릴리스 태그로 옮기고(`--to` 로 지정 가능) 그 릴리스의 `update.sh` 로 다시 시작한다 → 대상 `develop` pull → `feature/harness-<버전>` → `upgrade.sh` → 훅 원본이 바뀌면 `hooks-ctl.sh install` → 커밋 → push → develop 대상 PR(`gh` 가 있을 때). 병합은 사람이 한다
+  - upgrade 가 멈추면(둘 다 바뀐 파일·보안 파일 거절) 빈 브랜치를 지우고 `develop` 으로 돌려 두어 `--keep`·`--take` 를 붙여 다시 실행할 수 있다
+  - 이미 그 버전이면 아무것도 하지 않는다. 하네스 폴더에 커밋하지 않은 변경이 있으면 옮기지 않고 멈춘다
+- `upgrade.sh`: `update.sh` 가 부를 때는 끝의 "다음은 사람이 한다" 안내를 생략한다
+- `docs/guides/workflow.md`: 단계 2 에서 언어·DB·인증·배포·앞단(리버스 프록시·CDN·TLS)·외부 서비스를 영역마다 사람에게 묻고, 에이전트가 익숙한 기본값을 골라 ADR 에 적지 않는다. `--stack` 은 CI·검사 도구만 더하고 이 결정을 대신하지 않는다
+- `tests/run.sh` 9장: 최신 태그로 옮기기, 브랜치·커밋·push, 다시 실행, 멈췄을 때 되돌리기와 `--take` 재실행, 더러운 하네스 폴더·미설치 프로젝트 거부
+- 갱신하는 프로젝트: `docs/guides/workflow.md` 만 바뀐다. 하네스 폴더에 아직 `update.sh` 가 없으므로 이번 한 번만 `git -C ../agent-harness fetch --tags && git -C ../agent-harness switch --detach v0.8.0` 으로 옮긴 뒤 `bash ../agent-harness/update.sh .` 을 실행한다. 다음부터는 그 한 줄로 충분하다
+
 ## 0.7.2
 
 0.7.1 에서 넣은 `attribution` 의 `sessionUrl` 을 `false` 로 바꾼다. 프로젝트 설정이 전역 설정보다 우선하므로, 0.7.1 을 받은 프로젝트는 사람이 전역에서 끈 세션 링크가 커밋·PR 에 다시 붙었다.
