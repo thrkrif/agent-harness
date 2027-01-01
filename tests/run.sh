@@ -272,5 +272,46 @@ check "build 줄 없음" not_has "$R3/.harness-version" '^build='
 git -C "$HR" tag v99.0.0 HEAD@{1}
 check "더 새 릴리스가 있으면 알림" out_has "더 새 릴리스가 있음: v99.0.0" ir "$(newrepo rel4)"
 
+echo "== 9. 한 줄 갱신 (update.sh): 최신 태그로 옮기기 → 브랜치 → upgrade → 커밋 → push"
+HU="$T0/hu"; mkdir -p "$HU"; (cd "$H" && tar --exclude=.git -cf - .) | (cd "$HU" && tar -xf -)
+git -C "$HU" init -q; git -C "$HU" config user.email test@example.com; git -C "$HU" config user.name test; git -C "$HU" config commit.gpgsign false
+git -C "$HU" add -A; git -C "$HU" commit -qm "chore: release" --no-verify
+V0="$(cat "$HU/VERSION")"; git -C "$HU" tag -a "v$V0" -m "$V0"
+urel() { # <버전> <바꿀 파일>: 그 파일 끝에 줄을 더하고 VERSION·CHANGELOG 를 올려 릴리스 태그를 단다
+  echo "$1" > "$HU/VERSION"; echo "<!-- $1 -->" >> "$HU/files/$2"
+  printf '# CHANGELOG\n\n## %s\n\n- 시험용 변경 %s\n\n' "$1" "$1" > "$HU/CHANGELOG.md"
+  git -C "$HU" add -A; git -C "$HU" commit -qm "chore: $1" --no-verify; git -C "$HU" tag -a "v$1" -m "$1"
+}
+U1="$(newrepo upd1)"; UO="$T0/upd1-origin.git"; git init -q --bare "$UO"
+"$BASH_BIN" "$HU/install.sh" "$U1" > /dev/null 2>&1; commit_all "$U1"
+git -C "$U1" remote add origin "$UO"; git -C "$U1" push -q origin develop
+urel 9.0.1 docs/guides/workflow.md
+git -C "$HU" switch -q --detach "v$V0"   # 하네스 폴더는 옛 릴리스에 있다
+upd() { "$BASH_BIN" "$HU/update.sh" "$@" < /dev/null; }
+check "update: 최신 릴리스로 갱신 성공" upd "$U1" --no-pr
+check "하네스 폴더가 최신 태그로 옮겨짐" bash -c '[ "$(git -C "$1" describe --tags --exact-match)" = v9.0.1 ]' _ "$HU"
+check "대상이 feature/harness-9.0.1 브랜치에 있음" bash -c '[ "$(git -C "$1" symbolic-ref --short HEAD)" = feature/harness-9.0.1 ]' _ "$U1"
+check "기록이 9.0.1" grep -qx 'version=9.0.1' "$U1/.harness-version"
+check "받은 파일이 커밋됨 (작업 트리 깨끗)" clean_tree "$U1"
+check "커밋 본문에 Docs-Unchanged (CI covers 검사)" bash -c 'git -C "$1" log -1 --format=%B | grep -q "^Docs-Unchanged: "' _ "$U1"
+check "origin 에 브랜치가 올라감" git -C "$UO" rev-parse -q --verify refs/heads/feature/harness-9.0.1
+check "다시 실행하면 할 일 없음" out_has "이미 하네스 9.0.1 임" upd "$U1" --no-pr
+# 프로젝트와 하네스가 같은 파일을 고치면 멈추고, 빈 브랜치를 지워 develop 으로 돌아간다
+git -C "$U1" switch -q develop; git -C "$U1" merge -q --no-edit feature/harness-9.0.1
+echo "<!-- project -->" >> "$U1/docs/guides/workflow.md"; commit_all "$U1"; git -C "$U1" push -q origin develop
+git -C "$HU" switch -q develop 2>/dev/null || git -C "$HU" switch -q -c develop
+urel 9.0.2 docs/guides/workflow.md
+check_not "update: 둘 다 바뀐 파일이 있으면 멈춤" upd "$U1" --no-pr
+check "멈추면 develop 으로 돌아감" bash -c '[ "$(git -C "$1" symbolic-ref --short HEAD)" = develop ]' _ "$U1"
+check "멈추면 빈 브랜치를 지움" bash -c '! git -C "$1" rev-parse -q --verify refs/heads/feature/harness-9.0.2' _ "$U1"
+check "--take 로 다시 실행하면 성공" upd "$U1" --no-pr --take docs/guides/workflow.md
+check "기록이 9.0.2" grep -qx 'version=9.0.2' "$U1/.harness-version"
+git -C "$U1" switch -q develop
+echo x > "$HU/stray.txt"
+check_not "하네스 폴더가 더러우면 거부" upd "$U1" --no-pr
+check "거부 메시지" out_has "커밋하지 않은 변경이 있어 릴리스로 옮길 수 없음" upd "$U1" --no-pr
+rm "$HU/stray.txt"
+check "설치 안 된 프로젝트는 거부" out_has ".harness-version 이 없음" upd "$(newrepo upd2)" --no-pr
+
 echo "== 결과: pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]
