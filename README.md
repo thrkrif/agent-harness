@@ -81,7 +81,19 @@ bash install.sh my-project --stack spring-next   # 스택이 없으면 --stack �
 
 하네스는 **프로젝트가 고쳐 써도 되는 템플릿**이다. 프로젝트에서 고친 것이 다른 프로젝트에도 좋으면 이 저장소에 올리고, 아니면 그 프로젝트에만 둔다. 갱신(upgrade)은 하고 싶을 때만 하며, 해도 프로젝트가 고친 내용을 지우지 않는다.
 
-갱신도 먼저 릴리스 태그로 체크아웃한다(위 "쓸 버전 고르기").
+**보통은 한 줄이면 된다** (0.8.0 부터):
+
+```bash
+bash ../agent-harness/update.sh my-project     # 보안 파일이 바뀌면 diff 를 보여 주고 y 를 묻는다
+```
+
+`update.sh` 가 차례로 한다: 하네스 폴더를 가장 최근 릴리스 태그로 옮김(`fetch --tags` → `switch --detach`) → 대상의 `develop` 을 pull → `feature/harness-<버전>` 브랜치 → `upgrade.sh` → 훅 원본이 바뀌었으면 `hooks-ctl.sh install` → 커밋(본문에 `Docs-Unchanged` 줄) → push → develop 대상 PR(`gh` 가 있을 때). **병합은 사람이** PR 에서 diff 와 CI 를 보고 한다.
+
+- 둘 다 바뀐 파일이 있어 멈추면 대상을 `develop` 으로 돌려 두므로, 안내대로 `--keep <경로>`·`--take <경로>` 를 붙여 다시 실행한다.
+- `--to v<버전>` 특정 릴리스로, `--no-pr` push 까지만, `--no-push` 커밋까지만.
+- 하네스 폴더가 태그로 옮겨지므로, 하네스를 고치던 중이면 끝난 뒤 `git -C ../agent-harness switch develop`.
+
+단계를 직접 나눠 하려면 먼저 릴리스 태그로 체크아웃한 뒤(위 "쓸 버전 고르기"):
 
 ```bash
 bash ../agent-harness/status.sh my-project          # 버전 차이와 파일별 상태 (아무것도 바꾸지 않음). --diff 로 차이까지

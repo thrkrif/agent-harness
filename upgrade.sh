@@ -221,10 +221,11 @@ if [ ${#stale[@]} -gt 0 ]; then
 fi
 [ ${#removed[@]} -gt 0 ] && h_note "하네스에서 빠진 파일(직접 확인 후 지우세요): ${removed[*]}"
 
+[ -n "${HARNESS_UPDATE_TAG:-}" ] && exit 0   # update.sh 가 부른 경우: 남은 일은 update.sh 가 한다
 echo
-echo "다음은 사람이 한다:"
+echo "다음은 사람이 한다 (update.sh 를 쓰면 아래를 한 번에 한다):"
 echo "  1. 바뀐 내용 확인: git -C $T diff"
 if printf '%s\n' "$changed" | grep -q 'tools/hooks-src/'; then
   echo "  2. 훅 원본이 바뀜: bash tools/hooks-ctl.sh install  → .claude/ 변경도 함께 커밋 (CI 가 원본·설치본 일치를 검사)"
 fi
-echo "  3. feature 브랜치에서 커밋하고 develop 대상 PR 로 올린다"
+echo "  3. feature 브랜치에서 커밋하고 develop 대상 PR 로 올린다 (커밋 본문에 Docs-Unchanged 줄이 필요할 수 있다)"
